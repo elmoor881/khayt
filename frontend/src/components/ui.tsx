@@ -4,12 +4,12 @@ import { ReactNode } from "react";
 
 export function Badge({ tone = "slate", children }: { tone?: "navy" | "teal" | "green" | "amber" | "red" | "slate"; children: ReactNode }) {
   const tones: Record<string, string> = {
-    navy: "bg-[#e8eef5] text-[#10243a]",
-    teal: "bg-[#d9f4f3] text-[#0f7f7a]",
-    green: "bg-[#dcf5e8] text-[#0e7a4f]",
-    amber: "bg-[#fdf0dd] text-[#8a5b12]",
-    red: "bg-[#fde8e8] text-[#a32f2f]",
-    slate: "bg-slate-100 text-slate-600",
+    navy: "bg-[#0e2035]/8 text-[#0e2035] border-[#0e2035]/12",
+    teal: "bg-[#14a39d]/12 text-[#0d7d78] border-[#14a39d]/25",
+    green: "bg-[#16a36a]/12 text-[#0e7a4f] border-[#16a36a]/25",
+    amber: "bg-[#e9a23b]/14 text-[#8a5b12] border-[#e9a23b]/30",
+    red: "bg-[#dc4545]/10 text-[#a32f2f] border-[#dc4545]/25",
+    slate: "bg-white/55 text-slate-600 border-[#0e2035]/10",
   };
   return <span className={`kh-badge ${tones[tone]}`}>{children}</span>;
 }
@@ -47,13 +47,13 @@ export const STATUS_AR: Record<string, string> = {
 
 export function StatCard({ title, value, hint, tone }: { title: string; value: ReactNode; hint?: string; tone?: "navy" | "teal" | "green" | "amber" }) {
   const colors: Record<string, string> = {
-    navy: "text-[#10243a]", teal: "text-[#0f7f7a]", green: "text-[#0e7a4f]", amber: "text-[#8a5b12]",
+    navy: "text-[#0e2035]", teal: "text-[#0d7d78]", green: "text-[#0e7a4f]", amber: "text-[#8a5b12]",
   };
   return (
-    <div className="kh-card p-4">
-      <div className="text-[0.8rem] text-slate-500 font-medium">{title}</div>
-      <div className={`text-2xl font-extrabold mt-1 ${colors[tone || "navy"]}`}>{value}</div>
-      {hint && <div className="text-xs text-slate-400 mt-1">{hint}</div>}
+    <div className="kh-card kh-card-hover p-4">
+      <div className="text-[0.74rem] text-slate-500 font-bold tracking-wide">{title}</div>
+      <div className={`kh-stat-value text-[1.5rem] font-extrabold mt-1 ${colors[tone || "navy"]}`}>{value}</div>
+      {hint && <div className="text-[0.68rem] text-slate-400 mt-1">{hint}</div>}
     </div>
   );
 }
@@ -61,11 +61,11 @@ export function StatCard({ title, value, hint, tone }: { title: string; value: R
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <div>
-        <h1 className="text-xl md:text-2xl font-extrabold text-[#10243a]">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+      <div className="min-w-0">
+        <h1 className="kh-section-title text-[1.2rem] md:text-[1.35rem]">{title}</h1>
+        {subtitle && <p className="text-[0.8rem] text-slate-500 mt-1.5">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -91,9 +91,9 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="text-center py-14 px-4">
-      <div className="mx-auto w-14 h-14 rounded-full bg-[#e8eef5] grid place-items-center text-2xl">🧵</div>
-      <div className="mt-3 font-bold text-[#10243a]">{title}</div>
-      {hint && <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">{hint}</p>}
+      <div className="mx-auto w-14 h-14 rounded-[18px] bg-white/70 border border-white/60 grid place-items-center text-2xl shadow-[var(--shadow-sm)]">🧵</div>
+      <div className="mt-3 font-extrabold text-[#0e2035]">{title}</div>
+      {hint && <p className="text-[0.82rem] text-slate-500 mt-1.5 max-w-md mx-auto">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -113,14 +113,14 @@ export function RatingStars({ value, count }: { value: number; count?: number })
 
 export function ProgressBar({ used, total, tone = "teal", label }: { used: number; total: number; tone?: "teal" | "amber" | "red"; label?: string }) {
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-  const colors = { teal: "bg-[#16a6a0]", amber: "bg-[#e9a23b]", red: "bg-[#dc4545]" };
+  const colors = { teal: "bg-gradient-to-l from-[#17b3ac] to-[#0f8b86]", amber: "bg-[#e9a23b]", red: "bg-[#dc4545]" };
   return (
     <div>
-      <div className="flex justify-between text-xs text-slate-500 mb-1">
+      <div className="flex justify-between text-[0.72rem] text-slate-500 mb-1 font-semibold">
         <span>{label}</span>
-        <span dir="ltr">{used} / {total}</span>
+        <span dir="ltr" className="kh-stat-value">{used} / {total}</span>
       </div>
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+      <div className="h-2 bg-white/60 border border-white/70 rounded-full overflow-hidden shadow-[inset_0_1px_2px_rgba(14,32,53,0.08)]">
         <div className={`h-full rounded-full transition-all ${colors[tone]}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -136,11 +136,11 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-[#10243a]/50" onClick={onClose} />
-      <div className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-anim-in`}>
+      <div className="absolute inset-0 bg-[#0e2035]/45 backdrop-blur-sm" onClick={onClose} />
+      <div className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-anim-in shadow-[var(--shadow-lg)]`}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-lg text-[#10243a]">{title}</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="إغلاق">×</button>
+          <h2 className="kh-section-title !text-[1.05rem]">{title}</h2>
+          <button onClick={onClose} className="kh-icon-btn" aria-label="إغلاق">×</button>
         </div>
         {children}
       </div>
@@ -163,7 +163,7 @@ export function ConfirmBar({ message, onConfirm, onCancel, busy, danger }: { mes
 export function Toast({ message, tone = "green" }: { message: string; tone?: "green" | "red" }) {
   if (!message) return null;
   return (
-    <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] kh-card px-4 py-3 text-sm font-semibold ${tone === "green" ? "text-[#0e7a4f]" : "text-[#dc4545]"} shadow-lg kh-anim-in`} role="status">
+    <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] kh-card px-4 py-3 text-[0.85rem] font-bold ${tone === "green" ? "text-[#0e7a4f]" : "text-[#dc4545]"} shadow-[var(--shadow-lg)] kh-anim-in`} role="status">
       {message}
     </div>
   );

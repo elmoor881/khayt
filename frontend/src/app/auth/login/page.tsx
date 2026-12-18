@@ -50,11 +50,14 @@ function LoginForm() {
 
   return (
     <PublicShell>
-      <div className="max-w-md mx-auto px-4 py-14">
-        <div className="kh-card p-6">
-          <div className="mb-6"><KhaytLogo /></div>
-          <h1 className="text-xl font-extrabold text-[#10243a]">تسجيل الدخول</h1>
-          <p className="text-sm text-slate-500 mt-1">أدخل بياناتك للوصول إلى لوحتك ورسائلك.</p>
+      <div className="max-w-[26rem] mx-auto px-4 py-12 md:py-16">
+        <div className="kh-card p-6 md:p-7 shadow-[var(--shadow-lg)]">
+          <div className="mb-6 flex items-center justify-between">
+            <KhaytLogo />
+            <span className="kh-badge bg-[#14a39d]/12 text-[#0d7d78] border border-[#14a39d]/25">تسجيل آمن</span>
+          </div>
+          <h1 className="text-[1.25rem] font-extrabold text-[#0e2035]">تسجيل الدخول</h1>
+          <p className="text-[0.82rem] text-slate-500 mt-1">أدخل بياناتك للوصول إلى لوحتك ورسائلك.</p>
           <form onSubmit={go} className="mt-5 grid gap-4">
             <div>
               <label className="kh-label" htmlFor="email">البريد الإلكتروني</label>
@@ -67,18 +70,21 @@ function LoginForm() {
             {err && <div className="text-sm text-[#dc4545] font-semibold" role="alert">{err}</div>}
             <button className="kh-btn kh-btn-primary w-full" disabled={busy}>{busy ? "جارٍ الدخول..." : "دخول"}</button>
           </form>
-          <div className="text-sm text-center mt-4 text-slate-500">
-            لا تملك حساباً؟ <Link href="/auth/register" className="text-[#0f7f7a] font-bold">أنشئ حسابك</Link>
+          <div className="text-[0.82rem] text-center mt-4 text-slate-500">
+            لا تملك حساباً؟ <Link href="/auth/register" className="text-[#0d7d78] font-bold">أنشئ حسابك</Link>
           </div>
         </div>
 
         <div className="kh-card p-4 mt-4">
-          <div className="text-xs font-bold text-slate-500 mb-2">دخول سريع بحسابات العرض (Demo!2026):</div>
+          <div className="text-[0.7rem] font-bold text-slate-500 mb-2.5 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#14a39d]" aria-hidden />
+            دخول سريع بحسابات العرض (Demo!2026):
+          </div>
           <div className="grid grid-cols-2 gap-2">
             {DEMO_ACCOUNTS.map(([mail, label]) => (
-              <button key={mail} onClick={() => { setEmail(mail); setPassword("Demo!2026"); }} className="text-xs p-2 rounded-lg border border-slate-200 hover:border-[#16a6a0] text-right">
-                <div className="font-bold text-[#10243a]">{label}</div>
-                <div className="text-slate-400 text-[10px]" dir="ltr">{mail}</div>
+              <button key={mail} onClick={() => { setEmail(mail); setPassword("Demo!2026"); }} className="text-[0.72rem] p-2.5 rounded-[11px] bg-white/60 border border-white/60 hover:border-[#14a39d]/60 hover:bg-white/85 hover:-translate-y-0.5 transition-all text-right shadow-[var(--shadow-sm)]">
+                <div className="font-bold text-[#0e2035]">{label}</div>
+                <div className="text-slate-400 text-[0.62rem] font-mono" dir="ltr">{mail}</div>
               </button>
             ))}
           </div>

@@ -31,81 +31,135 @@ export default function HomePage() {
 
   return (
     <PublicShell>
-      {/* البطل */}
-      <section className="relative overflow-hidden text-white" style={{ background: "var(--khayt-gradient)" }}>
-        <div className="max-w-6xl mx-auto px-4 py-16 md:py-24">
-          <div className="max-w-2xl">
-            <div className="kh-badge bg-white/10 text-white mb-4">Garment Industry Marketplace — مصر</div>
-            <h1 className="text-3xl md:text-5xl font-extrabold leading-tight">
-              كل مهارة تجد فرصتها
-            </h1>
-            <p className="mt-4 text-slate-200 text-base md:text-lg leading-relaxed">
-              <b className="text-white">KHAYT — خيط</b> سوق رقمي متخصص يربط مصانع الملابس ومشاغل الخياطة والورش والعمال والصنايعية وأصحاب العلامات ومقدمي الخدمات الفنية: فرص عمل وطلبيات إنتاج وتعاقدات مباشرة.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/auth/register" className="kh-btn bg-white text-[#10243a] hover:bg-slate-100">ابدأ مجاناً — إنشاء حساب</Link>
-              <Link href="/jobs" className="kh-btn bg-white/10 text-white border border-white/30 hover:bg-white/20">تصفح الوظائف</Link>
-              <Link href="/production-orders" className="kh-btn bg-white/10 text-white border border-white/30 hover:bg-white/20">طلبيات الإنتاج</Link>
+      {/* ═══ البطل — سطح داكن عميق مع هالات ضوئية ═══ */}
+      <section className="relative overflow-hidden text-white" style={{ background: "linear-gradient(150deg, #0b1a2c 0%, #0e2035 45%, #12314e 100%)" }}>
+        {/* هالات ضوئية زخرفية */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden>
+          <div className="absolute -top-20 -right-24 w-[26rem] h-[26rem] rounded-full bg-[#14a39d]/25 blur-[110px] kh-float-slow" />
+          <div className="absolute top-40 -left-28 w-[22rem] h-[22rem] rounded-full bg-[#234f78]/40 blur-[100px] kh-float" />
+          <div className="absolute -bottom-32 left-1/3 w-[20rem] h-[20rem] rounded-full bg-[#e9a23b]/10 blur-[90px]" />
+          {/* شبكة خيط دقيقة */}
+          <div className="absolute inset-0 opacity-[0.13]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.16) 1px, transparent 1px)", backgroundSize: "56px 56px", maskImage: "radial-gradient(ellipse 75% 65% at 40% 35%, black, transparent)" }} />
+        </div>
+
+        <div className="relative max-w-6xl mx-auto px-4 py-14 md:py-20">
+          <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-10 items-center">
+            <div className="max-w-2xl">
+              <div className="kh-glass-on-dark !rounded-full !px-4 !py-1.5 text-[0.72rem] font-bold text-white/85 w-fit tracking-wide">
+                سوق صناعة الملابس في مصر — Garment Industry Marketplace
+              </div>
+              <h1 className="mt-5 text-[1.7rem] md:text-[2.6rem] font-extrabold leading-[1.25]">
+                كل مهارة تجد فرصتها
+                <span className="block mt-2 text-[1.05rem] md:text-[1.35rem] font-bold text-white/70">
+                  ومن كل مصنع يجد ورشته المثالية
+                </span>
+              </h1>
+              <p className="mt-4 text-white/70 text-[0.92rem] md:text-base leading-relaxed">
+                <b className="text-white">KHAYT — خيط</b> سوق رقمي متخصص يربط مصانع الملابس ومشاغل الخياطة والورش والعمال والصنايعية وأصحاب العلامات ومقدمي الخدمات الفنية: فرص عمل وطلبيات إنتاج وتعاقدات مباشرة.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <Link href="/auth/register" className="kh-btn kh-btn-teal !px-5 !py-[0.68rem] !text-[0.84rem]">ابدأ مجاناً — إنشاء حساب</Link>
+                <Link href="/jobs" className="kh-btn kh-btn-glass-light !px-5 !py-[0.68rem] !text-[0.84rem]">تصفح الوظائف</Link>
+                <Link href="/production-orders" className="kh-btn kh-btn-glass-light !px-5 !py-[0.68rem] !text-[0.84rem]">طلبيات الإنتاج</Link>
+              </div>
+              <p className="mt-5 text-[0.78rem] text-white/50 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#14a39d] shadow-[0_0_8px_#14a39d]" aria-hidden />
+                بلا عمولات على أي تعامل — نبيع أدوات الاشتراك فقط، ولا نلمس أجور العمال.
+              </p>
             </div>
-            <p className="mt-5 text-sm text-slate-300">
-              بلا عمولات على أي تعامل — نبيع أدوات الاشتراك فقط، ولا نلمس أجور العمال ولا قيمة الاتفاقات.
-            </p>
+
+            {/* بطاقة زجاجية عائمة — أرقام حية داخل البطل */}
+            <div className="kh-glass-on-dark p-5 rounded-[22px] shadow-[0_24px_60px_rgba(0,0,0,0.35)] kh-float-slow hidden lg:block">
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[0.72rem] font-bold text-white/60 tracking-wide">نبض المنصة الآن</span>
+                <span className="flex items-center gap-1.5 text-[0.68rem] text-[#8ae8e3] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#8ae8e3] kh-typing-dot" aria-hidden /> مباشر
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(stats
+                  ? [
+                      { v: stats.jobs, l: "وظيفة", h: "/jobs" },
+                      { v: stats.workers, l: "ملف عامل", h: "/workers" },
+                      { v: stats.workshops, l: "ورشة", h: "/workshops" },
+                      { v: stats.factories, l: "مصنع", h: "/factories" },
+                    ]
+                  : Array.from({ length: 4 }, () => ({ v: null as number | null, l: "…", h: "#" }))
+                ).map(({ v, l, h }, i) => (
+                  <Link key={i} href={h} className="kh-glass-on-dark !rounded-[14px] px-3.5 py-3 hover:bg-white/20 transition group">
+                    <div className="kh-stat-value text-[1.35rem] font-extrabold text-white group-hover:text-[#8ae8e3] transition">
+                      {v === null ? "—" : new Intl.NumberFormat("ar-EG").format(v || 0)}
+                    </div>
+                    <div className="text-[0.68rem] text-white/55 mt-0.5">{l}</div>
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-4 pt-3 border-t border-white/10 grid grid-cols-3 gap-2 text-center">
+                {[{ v: "جنيه", l: "العملة" }, { v: "محافظة", l: "التغطية" }, { v: "%", l: "تعاقد مباشر" }].map(({ v, l }) => (
+                  <div key={l}>
+                    <div className="text-[0.78rem] font-extrabold text-white/90">{v}</div>
+                    <div className="text-[0.62rem] text-white/45">{l}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* الأرقام الحية */}
-      <section className="max-w-6xl mx-auto px-4 -mt-8 relative z-10">
-        <div className="kh-card grid grid-cols-2 md:grid-cols-4 divide-x divide-x-reverse divide-slate-100 py-4">
+      {/* ═══ الأرقام الحية (جوال) — شريط زجاجي واحد ═══ */}
+      <section className="max-w-6xl mx-auto px-4 -mt-7 relative z-10 lg:hidden">
+        <div className="kh-card p-3 grid grid-cols-4 gap-1 text-center">
           {!stats ? <div className="col-span-4"><Spinner label="جارٍ تحميل أرقام المنصة..." /></div> : (
             <>
-              <StatCell value={stats.jobs} label="وظيفة منشورة" href="/jobs" />
-              <StatCell value={stats.workers} label="ملف عامل مهني" href="/workers" />
-              <StatCell value={stats.workshops} label="ورشة تصنيع" href="/workshops" />
-              <StatCell value={stats.factories} label="مصنع وعلامة" href="/factories" />
+              <StatCell value={stats.jobs} label="وظيفة" href="/jobs" />
+              <StatCell value={stats.workers} label="عامل" href="/workers" />
+              <StatCell value={stats.workshops} label="ورشة" href="/workshops" />
+              <StatCell value={stats.factories} label="مصنع" href="/factories" />
             </>
           )}
         </div>
       </section>
 
-      {/* القيمة */}
-      <section className="max-w-6xl mx-auto px-4 py-14">
-        <h2 className="text-2xl font-extrabold text-[#10243a] text-center">ماذا تجد على خيط؟</h2>
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+      {/* ═══ القيمة ═══ */}
+      <section className="max-w-6xl mx-auto px-4 py-12">
+        <h2 className="kh-section-title text-[1.3rem]">ماذا تجد على خيط؟</h2>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6">
           {FEATURES.map((f) => (
-            <div key={f.title} className="kh-card p-5">
-              <div className="text-3xl" aria-hidden>{f.icon}</div>
-              <h3 className="font-bold text-[#10243a] mt-3">{f.title}</h3>
-              <p className="text-sm text-slate-500 leading-relaxed mt-2">{f.body}</p>
+            <div key={f.title} className="kh-card kh-card-hover !p-[1.1rem]">
+              <div className="w-10 h-10 rounded-[13px] grid place-items-center text-xl bg-white/70 border border-white/60 shadow-[var(--shadow-sm)]" aria-hidden>{f.icon}</div>
+              <h3 className="font-extrabold text-[#0e2035] mt-3 text-[0.92rem]">{f.title}</h3>
+              <p className="text-[0.8rem] text-slate-500 leading-relaxed mt-1.5 kh-truncate-2">{f.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* كيف تعمل */}
-      <section className="bg-white border-y border-slate-100">
-        <div className="max-w-6xl mx-auto px-4 py-14">
-          <h2 className="text-2xl font-extrabold text-[#10243a] text-center">ثلاث خطوات فقط</h2>
-          <div className="grid md:grid-cols-3 gap-4 mt-8">
+      {/* ═══ كيف تعمل ═══ */}
+      <section className="relative">
+        <div className="absolute inset-0 bg-white/45 backdrop-blur-sm border-y border-white/40" aria-hidden />
+        <div className="relative max-w-6xl mx-auto px-4 py-12">
+          <h2 className="kh-section-title text-[1.3rem]">ثلاث خطوات فقط</h2>
+          <div className="grid md:grid-cols-3 gap-3.5 mt-6">
             {STEPS.map((s) => (
-              <div key={s.n} className="text-center p-5 kh-card">
-                <div className="mx-auto w-10 h-10 rounded-full bg-[#d9f4f3] text-[#0f7f7a] font-extrabold grid place-items-center">{s.n}</div>
-                <h3 className="font-bold mt-3 text-[#10243a]">{s.title}</h3>
-                <p className="text-sm text-slate-500 mt-2 leading-relaxed">{s.body}</p>
+              <div key={s.n} className="kh-card kh-card-hover p-5 text-center">
+                <div className="mx-auto w-9 h-9 rounded-full grid place-items-center text-[0.82rem] font-extrabold text-white shadow-[var(--shadow-glow-teal)]" style={{ background: "linear-gradient(180deg,#17b3ac,#0f8b86)" }}>{s.n}</div>
+                <h3 className="font-extrabold mt-3 text-[#0e2035] text-[0.92rem]">{s.title}</h3>
+                <p className="text-[0.8rem] text-slate-500 mt-1.5 leading-relaxed">{s.body}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* حسابات التجربة */}
-      <section className="max-w-6xl mx-auto px-4 py-14">
-        <div className="kh-card border-r-4 border-r-[#16a6a0] p-5">
-          <h2 className="font-bold text-[#10243a]">جرّب المنصة الآن بحسابات عرض</h2>
-          <p className="text-sm text-slate-500 mt-1 leading-relaxed">
-            هذه حسابات تجريبية موسومة داخل النظام (<span dir="ltr">is_demo</span>) لاستعراض المسارات كاملة — قابلة للمسح، وليست بيانات حقيقية. كلمة المرور لكل الحسابات: <code className="bg-slate-100 px-1.5 py-0.5 rounded text-xs" dir="ltr">Demo!2026</code>
+      {/* ═══ حسابات التجربة ═══ */}
+      <section className="max-w-6xl mx-auto px-4 py-12">
+        <div className="kh-card p-5 border-r-[3.5px] !border-r-[#14a39d]">
+          <h2 className="kh-section-title !text-[1.05rem]">جرّب المنصة الآن بحسابات عرض</h2>
+          <p className="text-[0.8rem] text-slate-500 mt-2.5 leading-relaxed">
+            هذه حسابات تجريبية موسومة داخل النظام (<span dir="ltr">is_demo</span>) لاستعراض المسارات كاملة — قابلة للمسح، وليست بيانات حقيقية. كلمة المرور لكل الحسابات: <code className="bg-white/80 border border-[#0e2035]/10 px-1.5 py-0.5 rounded-md text-[0.72rem] font-semibold" dir="ltr">Demo!2026</code>
           </p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-sm">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-[0.8rem]">
             <DemoAccount role="مصنع" email="factory@khayt.demo" note="باقة Professional + رصيد احتياطي 50" href="/auth/login" />
             <DemoAccount role="عامل" email="worker@khayt.demo" note="خياطة ماكينة — 8 سنوات خبرة" href="/auth/login" />
             <DemoAccount role="ورشة" email="workshop@khayt.demo" note="ورشة تفصيل — 25 ماكينة" href="/auth/login" />
@@ -114,12 +168,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* دعوة أخيرة */}
+      {/* ═══ دعوة أخيرة ═══ */}
       <section className="max-w-6xl mx-auto px-4 pb-14">
-        <div className="rounded-2xl p-8 text-center text-white" style={{ background: "var(--khayt-gradient)" }}>
-          <h2 className="text-2xl font-extrabold">مهارتك تستحق سوقاً يعرف قيمتها</h2>
-          <p className="text-slate-200 mt-2 text-sm">سجّل ملفك المهني في دقيقتين وابدأ استقبال فرص حقيقية من مصانع وورش وماركات في كل محافظات مصر.</p>
-          <Link href="/auth/register" className="kh-btn bg-white text-[#10243a] hover:bg-slate-100 mt-5">إنشاء ملفك الآن</Link>
+        <div className="relative overflow-hidden rounded-[22px] p-8 md:p-10 text-center text-white shadow-[var(--shadow-lg)]" style={{ background: "var(--khayt-gradient)" }}>
+          <div className="absolute inset-0 pointer-events-none" aria-hidden>
+            <div className="absolute -top-16 right-10 w-56 h-56 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -bottom-20 left-16 w-56 h-56 rounded-full bg-[#14a39d]/25 blur-3xl" />
+          </div>
+          <div className="relative">
+            <h2 className="text-[1.35rem] md:text-[1.55rem] font-extrabold">مهارتك تستحق سوقاً يعرف قيمتها</h2>
+            <p className="text-white/70 mt-2.5 text-[0.85rem]">سجّل ملفك المهني في دقيقتين وابدأ استقبال فرص حقيقية من مصانع وورش وماركات في كل محافظات مصر.</p>
+            <Link href="/auth/register" className="kh-btn bg-white text-[#0e2035] hover:bg-white/90 !px-6 !py-[0.68rem] !text-[0.86rem] mt-6 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">إنشاء ملفك الآن</Link>
+          </div>
         </div>
       </section>
     </PublicShell>
@@ -128,19 +188,22 @@ export default function HomePage() {
 
 function StatCell({ value, label, href }: { value: number; label: string; href: string }) {
   return (
-    <Link href={href} className="text-center py-3 px-2 hover:bg-slate-50 rounded-lg transition">
-      <div className="text-2xl font-extrabold text-[#10243a]">{new Intl.NumberFormat("ar-EG").format(value || 0)}</div>
-      <div className="text-xs text-slate-500 mt-1">{label}</div>
+    <Link href={href} className="rounded-[13px] py-2.5 px-1 hover:bg-white/60 transition">
+      <div className="kh-stat-value text-[1.15rem] font-extrabold text-[#0e2035]">{new Intl.NumberFormat("ar-EG").format(value || 0)}</div>
+      <div className="text-[0.66rem] text-slate-500 mt-0.5">{label}</div>
     </Link>
   );
 }
 
 function DemoAccount({ role, email, note, href }: { role: string; email: string; note: string; href: string }) {
   return (
-    <Link href={href} className="block p-3 rounded-lg border border-slate-200 hover:border-[#16a6a0] transition">
-      <div className="font-bold text-[#10243a] text-sm">{role}</div>
-      <div className="text-xs text-slate-500 mt-1" dir="ltr">{email}</div>
-      <div className="text-xs text-slate-400 mt-1">{note}</div>
+    <Link href={href} className="block p-3.5 rounded-[13px] bg-white/55 border border-white/50 hover:border-[#14a39d]/60 hover:bg-white/80 hover:-translate-y-0.5 transition-all shadow-[var(--shadow-sm)]">
+      <div className="flex items-center gap-2">
+        <span className="w-6 h-6 rounded-lg grid place-items-center text-[0.62rem] font-extrabold text-white" style={{ background: "var(--khayt-gradient)" }}>{role[0]}</span>
+        <div className="font-extrabold text-[#0e2035] text-[0.82rem]">{role}</div>
+      </div>
+      <div className="text-[0.7rem] text-slate-500 mt-1.5 font-mono" dir="ltr">{email}</div>
+      <div className="text-[0.68rem] text-slate-400 mt-1">{note}</div>
     </Link>
   );
 }
