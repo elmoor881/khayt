@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { PublicShell, KhaytLogo } from "@/components/shells";
 import { useSession } from "@/components/session";
 import { api } from "@/lib/client";
@@ -15,6 +15,15 @@ const DEMO_ACCOUNTS = [
 ];
 
 export default function LoginPage() {
+  // useSearchParams يتطلب غلاف Suspense وقت البناء الثابت — وثائق Next الرسمية
+  return (
+    <Suspense fallback={<div className="max-w-md mx-auto px-4 py-14" aria-hidden />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { refresh } = useSession();
