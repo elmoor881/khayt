@@ -29,7 +29,7 @@ export default function WorkshopsPage() {
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">ورش التصنيع</h1>
+        <h1 className="kh-section-title text-[1.35rem]">ورش التصنيع</h1>
         <p className="text-sm text-slate-500 mt-1">ابحث بالتخصص والطاقة الإنتاجية والمحافظة — الأرقام من ملفات الورش نفسها.</p>
 
         <div className="kh-card p-3 mt-5 grid gap-2 md:grid-cols-5 items-end">
@@ -48,8 +48,8 @@ export default function WorkshopsPage() {
             <label className="kh-label">أدنى طاقة (قطعة/يوم)</label>
             <input className="kh-input" type="number" min="0" value={f.min_capacity} onChange={(e) => setF({ ...f, min_capacity: e.target.value })} />
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a] h-10">
-            <input type="checkbox" checked={f.accepting} onChange={(e) => setF({ ...f, accepting: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" />
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035] h-10">
+            <input type="checkbox" checked={f.accepting} onChange={(e) => setF({ ...f, accepting: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             تستقبل طلبيات فقط
           </label>
           <button className="kh-btn kh-btn-teal" onClick={load}>بحث</button>

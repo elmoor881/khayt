@@ -40,7 +40,7 @@ export default function EmployerWorkers() {
       {balance && <BalanceMini balance={balance} />}
 
       <details className="kh-card p-4" open>
-        <summary className="font-bold text-[#10243a] cursor-pointer">فلاتر البحث</summary>
+        <summary className="font-bold text-[#0e2035] cursor-pointer">فلاتر البحث</summary>
         <div className="grid gap-3 md:grid-cols-3 mt-4">
           <div><label className="kh-label">بحث</label><input className="kh-input" value={f.q} onChange={set("q")} /></div>
           <div>
@@ -73,8 +73,8 @@ export default function EmployerWorkers() {
               {[3, 3.5, 4, 4.5].map((r) => <option key={r} value={r}>{r}+</option>)}
             </select>
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a] self-end">
-            <input type="checkbox" checked={f.verified} onChange={set("verified")} className="w-4 h-4 accent-[#16a6a0]" /> موثّقون فقط
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035] self-end">
+            <input type="checkbox" checked={f.verified} onChange={set("verified")} className="w-4 h-4 accent-[#14a39d]" /> موثّقون فقط
           </label>
         </div>
         <button className="kh-btn kh-btn-teal mt-4" onClick={load}>بحث</button>

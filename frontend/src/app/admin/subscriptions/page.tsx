@@ -26,14 +26,14 @@ export default function AdminSubscriptions() {
   return (
     <AppShell role="admin">
       <PageHeader title="Subscriptions — الاشتراكات" subtitle="كل اشتراكات المنشآت ودوراتها واستهلاكها." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
         searchable
         searchKeys={["org_name", "plan_name"]}
         columns={[
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "plan", header: "الباقة", render: (r) => <Badge tone="navy">{r.plan_name}</Badge> },
           { key: "usage", header: "الاستهلاك", render: (r) => <span dir="ltr" className="text-sm">{r.used} / {r.allocated}</span> },
           { key: "period", header: "الدورة الحالية", render: (r) => <span className="text-xs text-slate-500">{fmtDate(r.current_period_start)} → {fmtDate(r.current_period_end)}</span> },

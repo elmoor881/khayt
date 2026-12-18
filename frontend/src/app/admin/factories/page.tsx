@@ -35,7 +35,7 @@ export function OrgsAdmin({ fixedType, title, subtitle }: { fixedType?: string; 
   return (
     <AppShell role="admin">
       <PageHeader title={title} subtitle={subtitle} />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="kh-card p-3 mb-4 grid gap-2 sm:grid-cols-3">
         <input className="kh-input" placeholder="بحث بالاسم..." value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} />
         {!fixedType && (
@@ -50,7 +50,7 @@ export function OrgsAdmin({ fixedType, title, subtitle }: { fixedType?: string; 
         loading={!rows}
         rows={rows || []}
         columns={[
-          { key: "name", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.name}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
+          { key: "name", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.name}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
           { key: "type", header: "النوع", render: (r) => <Badge tone="navy">{TYPE_AR[r.org_type]}</Badge> },
           { key: "loc", header: "الموقع", render: (r) => <span className="text-xs text-slate-500">{r.governorate || "—"}{r.city ? ` — ${r.city}` : ""}</span> },
           { key: "members", header: "أعضاء", render: (r) => <span dir="ltr">{r.members_count}</span> },

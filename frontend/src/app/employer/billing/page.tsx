@@ -30,7 +30,7 @@ export default function EmployerBilling() {
         emptyTitle="لا فواتير بعد"
         emptyHint="أنشئ اشتراكاً أو اشترِ حزمة رسائل لتظهر فواتيرها هنا."
         columns={[
-          { key: "desc", header: "الوصف", render: (r) => <span className="font-semibold text-sm text-[#10243a] max-w-72 block truncate">{r.description}</span> },
+          { key: "desc", header: "الوصف", render: (r) => <span className="font-semibold text-sm text-[#0e2035] max-w-72 block truncate">{r.description}</span> },
           { key: "kind", header: "النوع", render: (r) => <Badge tone={r.kind === "SUBSCRIPTION" ? "navy" : "teal"}>{r.kind === "SUBSCRIPTION" ? "اشتراك" : "حزمة احتياطية"}</Badge> },
           { key: "amount", header: "المبلغ", render: (r) => <Money value={r.amount} /> },
           { key: "status", header: "حالة الفاتورة", render: (r) => <StatusBadge status={r.status} label={STATUS_AR[r.status]} /> },

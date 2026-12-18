@@ -29,14 +29,14 @@ export default function WorkerOffers() {
   return (
     <AppShell role="worker">
       <PageHeader title="عروض العمل" subtitle="عروض مباشرة موجهة إليك من أصحاب العمل — قرارك موثق بالرد." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
         emptyTitle="لا عروض عمل حالياً"
         emptyHint="استكمل ملفك المهني وفعّل استقبال العروض — أصحاب العمل يبحثون يومياً."
         columns={[
-          { key: "job", header: "الوظيفة", render: (r) => <Link href={`/jobs/${r.job_id}`} className="font-bold text-[#10243a] hover:text-[#0f7f7a]">{r.title}</Link> },
+          { key: "job", header: "الوظيفة", render: (r) => <Link href={`/jobs/${r.job_id}`} className="font-bold text-[#0e2035] hover:text-[#0d7d78]">{r.title}</Link> },
           { key: "org", header: "المنشأة", render: (r) => <span className="text-slate-600 text-sm">{r.org_name}</span> },
           { key: "wage", header: "الأجر المعروض", render: (r) => r.wage != null ? <Money value={r.wage} /> : "—" },
           { key: "start", header: "البدء", render: (r) => <span className="text-xs text-slate-500">{r.start_date || "غير محدد"}</span> },

@@ -36,17 +36,17 @@ export default function WorkerDashboard() {
           <div className="grid lg:grid-cols-2 gap-5">
             <div className="kh-card p-4">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-bold text-[#10243a]">أحدث التقديمات</h2>
-                <Link href="/worker/applications" className="text-xs font-bold text-[#0f7f7a]">الكل ←</Link>
+                <h2 className="font-bold text-[#0e2035]">أحدث التقديمات</h2>
+                <Link href="/worker/applications" className="text-xs font-bold text-[#0d7d78]">الكل ←</Link>
               </div>
               {!d.apps?.length ? (
                 <div className="text-sm text-slate-400 text-center py-8 leading-relaxed">
-                  لم تقدم على وظائف بعد — <Link href="/worker/jobs" className="text-[#0f7f7a] font-bold">تصفح الوظائف الآن</Link>
+                  لم تقدم على وظائف بعد — <Link href="/worker/jobs" className="text-[#0d7d78] font-bold">تصفح الوظائف الآن</Link>
                 </div>
               ) : d.apps.slice(0, 5).map((a: any) => (
-                <div key={a.id} className="py-2.5 border-b border-slate-100 last:border-0">
+                <div key={a.id} className="py-2.5 border-b border-[#0e2035]/6 last:border-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-[#10243a] truncate">{a.title}</span>
+                    <span className="font-semibold text-sm text-[#0e2035] truncate">{a.title}</span>
                     <Badge tone={["ACCEPTED"].includes(a.status) ? "green" : ["SENT", "VIEWED", "SHORTLISTED"].includes(a.status) ? "amber" : "slate"}>{a.status}</Badge>
                   </div>
                   <div className="text-xs text-slate-400 mt-0.5">{a.org_name} · {timeAgo(a.created_at)}</div>
@@ -55,12 +55,12 @@ export default function WorkerDashboard() {
             </div>
 
             <div className="kh-card p-4">
-              <h2 className="font-bold text-[#10243a] mb-3">الإشعارات</h2>
+              <h2 className="font-bold text-[#0e2035] mb-3">الإشعارات</h2>
               {!notifs.length ? (
                 <div className="text-sm text-slate-400 text-center py-8">لا إشعارات بعد.</div>
               ) : notifs.map((n: any) => (
-                <div key={n.id} className="py-2.5 border-b border-slate-100 last:border-0">
-                  <div className="text-sm font-semibold text-[#10243a]">{n.title}</div>
+                <div key={n.id} className="py-2.5 border-b border-[#0e2035]/6 last:border-0">
+                  <div className="text-sm font-semibold text-[#0e2035]">{n.title}</div>
                   <div className="text-xs text-slate-500 mt-0.5">{n.body}</div>
                   <div className="text-[10px] text-slate-400 mt-1">{timeAgo(n.created_at)}</div>
                 </div>
@@ -68,8 +68,8 @@ export default function WorkerDashboard() {
             </div>
           </div>
 
-          <div className="kh-card p-4 bg-[#f0fbfa] border-[#d9f4f3]">
-            <div className="text-sm text-[#0f7f7a] leading-relaxed font-semibold">
+          <div className="kh-card p-4 bg-[#14a39d]/10 border-[#14a39d]/25">
+            <div className="text-sm text-[#0d7d78] leading-relaxed font-semibold">
               ردودك على أصحاب العمل مجانية تماماً — لا يُخصم منك أي شيء مقابل استقبال أو رد على الرسائل، أبداً.
             </div>
           </div>

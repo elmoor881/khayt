@@ -30,7 +30,7 @@ export default function AdminWorkers() {
   return (
     <AppShell role="admin">
       <PageHeader title="Workers — العمال" subtitle="الملفات المهنية والتوثيق والتقييمات — التوثيق يرفع درجة المطابقة." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="kh-card p-3 mb-4 grid gap-2 sm:grid-cols-2">
         <input className="kh-input" placeholder="بحث بالاسم أو البريد..." value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} />
         <button className="kh-btn kh-btn-teal" onClick={load}>بحث</button>
@@ -39,7 +39,7 @@ export default function AdminWorkers() {
         loading={!rows}
         rows={rows || []}
         columns={[
-          { key: "name", header: "العامل", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.full_name}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
+          { key: "name", header: "العامل", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.full_name}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
           { key: "email", header: "البريد", render: (r) => <span className="text-xs text-slate-500" dir="ltr">{r.email}</span> },
           { key: "spec", header: "التخصص", render: (r) => <span className="text-sm text-slate-600">{r.specialty || "—"}</span> },
           { key: "exp", header: "الخبرة", render: (r) => <span dir="ltr">{r.experience_years} سنة</span> },

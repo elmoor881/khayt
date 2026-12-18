@@ -36,22 +36,34 @@ export default function RegisterPage() {
   return (
     <PublicShell>
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div className="kh-card p-6">
-          <div className="mb-6"><KhaytLogo /></div>
-          <h1 className="text-xl font-extrabold text-[#10243a]">إنشاء حساب جديد</h1>
-          <p className="text-sm text-slate-500 mt-1">اختر نوع حسابك — يمكنك الانضمام لمنشآت متعددة لاحقاً بصلاحيات مختلفة.</p>
+        <div className="kh-card p-6 md:p-7">
+          <div className="mb-5"><KhaytLogo /></div>
+          <h1 className="kh-section-title text-[1.3rem]">إنشاء حساب جديد</h1>
+          <p className="text-[0.82rem] text-slate-500 mt-2 leading-relaxed">اختر نوع حسابك — يمكنك الانضمام لمنشآت متعددة لاحقاً بصلاحيات مختلفة.</p>
 
           <div className="grid gap-2 mt-5">
             {TYPES.map((t) => (
               <button key={t.value} type="button" onClick={() => setType(t.value)}
-                className={`text-right p-3 rounded-xl border-2 transition ${type === t.value ? "border-[#16a6a0] bg-[#f0fbfa]" : "border-slate-200 hover:border-slate-300"}`}>
-                <div className="font-bold text-sm text-[#10243a]">{t.title}</div>
-                <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{t.body}</div>
+                aria-pressed={type === t.value}
+                className={`text-right p-3.5 rounded-[14px] border transition-all duration-200 backdrop-blur-md ${
+                  type === t.value
+                    ? "border-[#14a39d]/60 bg-[#14a39d]/12 shadow-[0_4px_18px_rgba(20,163,157,0.18)]"
+                    : "border-[#0e2035]/12 bg-white/45 hover:border-[#0e2035]/25 hover:bg-white/60"
+                }`}>
+                <div className="flex items-center gap-2">
+                  <span className={`w-4 h-4 rounded-full border-2 grid place-items-center transition-colors ${
+                    type === t.value ? "border-[#14a39d]" : "border-[#0e2035]/25"
+                  }`}>
+                    {type === t.value && <span className="w-2 h-2 rounded-full bg-[#14a39d]" />}
+                  </span>
+                  <div className="font-bold text-[0.88rem] text-[#0e2035]">{t.title}</div>
+                </div>
+                <div className="text-[0.75rem] text-slate-500 mt-1 leading-relaxed ps-6">{t.body}</div>
               </button>
             ))}
           </div>
 
-          <form onSubmit={submit} className="grid gap-4 mt-6">
+          <form onSubmit={submit} className="grid gap-3.5 mt-6">
             <div>
               <label className="kh-label" htmlFor="full_name">الاسم الكامل</label>
               <input id="full_name" className="kh-input" value={form.full_name} onChange={set("full_name")} required minLength={3} />
@@ -75,8 +87,8 @@ export default function RegisterPage() {
             <button className="kh-btn kh-btn-primary w-full" disabled={busy}>{busy ? "جارٍ الإنشاء..." : "إنشاء الحساب"}</button>
           </form>
 
-          <div className="text-sm text-center mt-4 text-slate-500">
-            لديك حساب؟ <Link href="/auth/login" className="text-[#0f7f7a] font-bold">سجّل الدخول</Link>
+          <div className="text-[0.82rem] text-center mt-4 text-slate-500">
+            لديك حساب؟ <Link href="/auth/login" className="text-[#0d7d78] font-bold">سجّل الدخول</Link>
           </div>
         </div>
       </div>

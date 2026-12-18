@@ -33,12 +33,12 @@ export default function AdminAudit() {
         rows={rows || []}
         columns={[
           { key: "when", header: "الوقت", render: (r) => <span className="text-xs text-slate-500 whitespace-nowrap">{fmtDateTime(r.created_at)}</span> },
-          { key: "actor", header: "المنفّذ", render: (r) => <span className="text-sm font-semibold text-[#10243a]">{r.actor_name || "نظام"}</span> },
+          { key: "actor", header: "المنفّذ", render: (r) => <span className="text-sm font-semibold text-[#0e2035]">{r.actor_name || "نظام"}</span> },
           { key: "org", header: "المنشأة", render: (r) => <span className="text-xs text-slate-500">{r.org_name || "—"}</span> },
           { key: "action", header: "العملية", render: (r) => <Badge tone="navy">{r.action}</Badge> },
           { key: "entity", header: "الكيان", render: (r) => <span className="text-xs text-slate-500" dir="ltr">{r.entity_type ? `${r.entity_type}#${(r.entity_id || "").slice(0, 8)}` : "—"}</span> },
           { key: "qty", header: "الكمية", render: (r) => r.quantity != null ? <span dir="ltr" className="text-sm font-bold">{r.quantity}</span> : <span className="text-slate-300">—</span> },
-          { key: "balances", header: "الرصيد قبل → بعد", render: (r) => r.balance_before != null ? <span dir="ltr" className="text-xs font-semibold text-[#0f7f7a]">{r.balance_before} → {r.balance_after}</span> : <span className="text-slate-300">—</span> },
+          { key: "balances", header: "الرصيد قبل → بعد", render: (r) => r.balance_before != null ? <span dir="ltr" className="text-xs font-semibold text-[#0d7d78]">{r.balance_before} → {r.balance_after}</span> : <span className="text-slate-300">—</span> },
           { key: "reason", header: "السبب الموثق", render: (r) => <span className="text-xs text-slate-600 max-w-72 block truncate">{r.reason || "—"}</span> },
         ]}
       />

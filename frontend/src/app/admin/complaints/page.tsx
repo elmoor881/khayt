@@ -27,7 +27,7 @@ export default function AdminComplaints() {
   return (
     <AppShell role="admin">
       <PageHeader title="Complaints — الشكاوى والبلاغات" subtitle="بلاغات المستخدمين ونزاعات الطلبيات — المعالجة تصل لقرارات حظر محادثة أو كيان." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="kh-card p-3 mb-4 flex flex-wrap gap-2">
         {["ALL", "OPEN", "REVIEWING", "RESOLVED", "DISMISSED"].map((s) => (
           <button key={s} className={`kh-btn text-xs ${filter === s ? "kh-btn-teal" : "kh-btn-outline"}`} onClick={() => setFilter(s)}>
@@ -42,7 +42,7 @@ export default function AdminComplaints() {
         searchKeys={["reason", "reporter_name"]}
         columns={[
           { key: "when", header: "الوقت", render: (r) => <span className="text-xs text-slate-500">{fmtDateTime(r.created_at)}</span> },
-          { key: "reporter", header: "المُبلِّغ", render: (r) => <span className="font-semibold text-sm text-[#10243a]">{r.reporter_name}</span> },
+          { key: "reporter", header: "المُبلِّغ", render: (r) => <span className="font-semibold text-sm text-[#0e2035]">{r.reporter_name}</span> },
           { key: "target", header: "الهدف", render: (r) => <span className="text-xs text-slate-500" dir="ltr">{r.target_type} · {String(r.target_id).slice(0, 10)}…</span> },
           { key: "reason", header: "السبب", render: (r) => <span className="text-sm text-slate-700 max-w-56 block truncate">{r.reason}</span> },
           { key: "details", header: "التفاصيل", render: (r) => <span className="text-xs text-slate-400 max-w-56 block truncate">{r.details || "—"}</span> },

@@ -83,19 +83,19 @@ export default function EmployerProduction() {
           : "انشر طلبية، قارن عروض الورش، ترسّ الأنسب، وتابع التنفيذ حتى التسليم والاكتمال."}
         actions={!isWorkshop && <button className="kh-btn kh-btn-teal text-xs" onClick={() => setCreateOpen(true)}>طلبية جديدة</button>}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       {isWorkshop && (
         <div className="mb-5">
-          <h2 className="font-bold text-[#10243a] mb-2">عروضي المقدَّمة</h2>
+          <h2 className="font-bold text-[#0e2035] mb-2">عروضي المقدَّمة</h2>
           {!myBids ? <Spinner /> : !myBids.length ? (
-            <div className="kh-card p-4 text-sm text-slate-400 text-center">لم تقدم عروضاً بعد — <Link href="/production-orders" className="text-[#0f7f7a] font-bold">تصفح الطلبيات المفتوحة</Link></div>
+            <div className="kh-card p-4 text-sm text-slate-400 text-center">لم تقدم عروضاً بعد — <Link href="/production-orders" className="text-[#0d7d78] font-bold">تصفح الطلبيات المفتوحة</Link></div>
           ) : (
             <div className="grid gap-2">
               {myBids.map((b: any) => (
                 <div key={b.id} className="kh-card p-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={`/production-orders/${b.order_id}`} className="font-bold text-sm text-[#10243a] hover:text-[#0f7f7a] truncate">{b.product_type} × {new Intl.NumberFormat("ar-EG").format(b.quantity)}</Link>
+                    <Link href={`/production-orders/${b.order_id}`} className="font-bold text-sm text-[#0e2035] hover:text-[#0d7d78] truncate">{b.product_type} × {new Intl.NumberFormat("ar-EG").format(b.quantity)}</Link>
                     <div className="text-xs text-slate-400 mt-0.5">{b.factory_name} · عرضك: <Money value={b.total_price} /> / {b.duration_days} يوم</div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -109,7 +109,7 @@ export default function EmployerProduction() {
         </div>
       )}
 
-      <h2 className="font-bold text-[#10243a] mb-2">{isWorkshop ? "الطلبيات المرتبطة بورشتك" : "طلبياتي"}</h2>
+      <h2 className="font-bold text-[#0e2035] mb-2">{isWorkshop ? "الطلبيات المرتبطة بورشتك" : "طلبياتي"}</h2>
       {!orders ? <Spinner /> : !orders.length ? (
         <div className="kh-card p-6 text-sm text-slate-400 text-center">
           {isWorkshop ? "لا طلبيات مرتبطة بعد." : "لم تنشر طلبيات بعد — انشر أول طلبية وستصلك عروض الورش."}
@@ -120,7 +120,7 @@ export default function EmployerProduction() {
             <div key={o.id} className="kh-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <Link href={`/employer/production/${o.id}`} className="font-bold text-[#10243a] hover:text-[#0f7f7a]">{o.product_type}</Link>
+                  <Link href={`/employer/production/${o.id}`} className="font-bold text-[#0e2035] hover:text-[#0d7d78]">{o.product_type}</Link>
                   <div className="text-xs text-slate-500 mt-1">
                     <span dir="ltr">{new Intl.NumberFormat("ar-EG").format(o.quantity)} قطعة</span>
                     {o.target_price ? <> · هدف <Money value={o.target_price} /></> : null}
@@ -155,8 +155,8 @@ export default function EmployerProduction() {
           <div><label className="kh-label">المواصفات الفنية *</label><textarea className="kh-input min-h-24" value={form.specs} onChange={(e) => setForm({ ...form, specs: e.target.value })} placeholder="قماش، جرامية، قصّة، مقاسات، خياطة متشابكة، تغليف..." /></div>
           <div><label className="kh-label">الخامات</label><textarea className="kh-input min-h-16" value={form.materials} onChange={(e) => setForm({ ...form, materials: e.target.value })} /></div>
           <div><label className="kh-label">شروط الجودة</label><textarea className="kh-input min-h-16" value={form.quality_terms} onChange={(e) => setForm({ ...form, quality_terms: e.target.value })} placeholder="فحص عشوائي %، مطابقة مقاسات..." /></div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a]">
-            <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" />
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035]">
+            <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             نشر مباشر (بدون نشر: مسودة)
           </label>
           {msg && <div className="text-sm text-[#dc4545] font-semibold">{msg}</div>}

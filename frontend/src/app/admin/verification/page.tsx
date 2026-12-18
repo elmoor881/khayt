@@ -27,7 +27,7 @@ export default function AdminVerification() {
   return (
     <AppShell role="admin">
       <PageHeader title="Verification — التوثيق" subtitle="طلبات توثيق المنشآت (سجلات، بطاقات) — القبول يرفع مستوى الملف والظهور." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="kh-card p-3 mb-4 flex gap-2">
         {["PENDING", "APPROVED", "REJECTED", "ALL"].map((s) => (
           <button key={s} className={`kh-btn text-xs ${filter === s ? "kh-btn-teal" : "kh-btn-outline"}`} onClick={() => setFilter(s)}>
@@ -41,9 +41,9 @@ export default function AdminVerification() {
         emptyTitle="لا طلبات في هذا الفلتر"
         columns={[
           { key: "when", header: "الطلب", render: (r) => <span className="text-xs text-slate-500">{fmtDateTime(r.created_at)}</span> },
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "type", header: "النوع", render: (r) => <span className="text-xs text-slate-500">{r.org_type === "FACTORY" ? "مصنع" : r.org_type === "WORKSHOP" ? "ورشة" : r.org_type === "BRAND" ? "علامة" : "مقدم خدمات"}</span> },
-          { key: "doc", header: "المستند", render: (r) => <span className="text-sm text-slate-600">{r.doc_type}{r.doc_url ? <a className="text-[#0f7f7a] text-xs mr-1" href={r.doc_url} target="_blank" rel="noopener noreferrer">عرض</a> : ""}</span> },
+          { key: "doc", header: "المستند", render: (r) => <span className="text-sm text-slate-600">{r.doc_type}{r.doc_url ? <a className="text-[#0d7d78] text-xs mr-1" href={r.doc_url} target="_blank" rel="noopener noreferrer">عرض</a> : ""}</span> },
           { key: "submitted", header: "مقدّم الطلب", render: (r) => <span className="text-xs text-slate-500">{r.submitted_by_name}</span> },
           { key: "status", header: "الحالة", render: (r) => <StatusBadge status={r.status} label={STATUS_AR[r.status]} /> },
           { key: "actions", header: "القرار", render: (r) => r.status === "PENDING" ? (

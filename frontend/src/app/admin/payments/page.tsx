@@ -46,7 +46,7 @@ export default function AdminPayments() {
         title="Payments — المدفوعات"
         subtitle={`تأكيد الدفع الإداري (6.6): عند التأكيد يُنفَّذ الأثر المالي كاملاً — ${pending} بانتظار القرار.`}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="kh-card p-3 mb-4 flex gap-2">
         {["PENDING", "CONFIRMED", "FAILED", "ALL"].map((s) => (
           <button key={s} className={`kh-btn text-xs ${filter === s ? "kh-btn-teal" : "kh-btn-outline"}`} onClick={() => setFilter(s)}>
@@ -61,7 +61,7 @@ export default function AdminPayments() {
         searchKeys={["org_name", "description"]}
         emptyTitle="لا مدفوعات في هذا الفلتر"
         columns={[
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "desc", header: "الفاتورة", render: (r) => <span className="text-sm text-slate-600 max-w-72 block truncate">{r.description}</span> },
           { key: "action", header: "الأثر عند التأكيد", render: (r) => <Badge tone="navy">{ACTION_AR[r.action] || r.action}</Badge> },
           { key: "amount", header: "المبلغ", render: (r) => <Money value={r.amount} /> },

@@ -26,14 +26,14 @@ export default function AdminJobs() {
   return (
     <AppShell role="admin">
       <PageHeader title="Jobs — الوظائف" subtitle="كل الإعلانات وحالاتها وأرقام التقديمات." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
         searchable
         searchKeys={["title", "org_name"]}
         columns={[
-          { key: "title", header: "المسمى", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.title}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
+          { key: "title", header: "المسمى", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.title}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
           { key: "org", header: "المنشأة", render: (r) => <span className="text-sm text-slate-600">{r.org_name}</span> },
           { key: "type", header: "الدوام", render: (r) => <Badge tone="navy">{r.employment_type}</Badge> },
           { key: "wage", header: "الأجر", render: (r) => r.wage ? <span className="text-sm font-semibold">{EGP(r.wage)}</span> : "—" },

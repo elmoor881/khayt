@@ -36,7 +36,7 @@ export default function JobsPage() {
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">الوظائف في صناعة الملابس</h1>
+        <h1 className="kh-section-title text-[1.35rem]">الوظائف في صناعة الملابس</h1>
         <p className="text-sm text-slate-500 mt-1">فرص حقيقية من مصانع وورش وعلامات — بلا وسيط وبلا عمولة على أجرك.</p>
 
         <div className="kh-card p-3 mt-5 grid gap-2 md:grid-cols-4">

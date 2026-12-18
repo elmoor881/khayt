@@ -78,7 +78,7 @@ export default function EmployerJobs() {
         subtitle="كل إعلاناتك وحالاتها وتقديماتها — حد الوظائف النشطة من باقتك."
         actions={<button className="kh-btn kh-btn-teal text-xs" onClick={() => setCreateOpen(true)}>إعلان وظيفة جديد</button>}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
@@ -87,10 +87,10 @@ export default function EmployerJobs() {
         emptyTitle="لا وظائف بعد"
         emptyHint="انشر أول إعلان وظيفي — العمال يبحثون يومياً بتخصصاتهم."
         columns={[
-          { key: "title", header: "المسمى", render: (r) => <span className="font-bold text-[#10243a]">{r.title}</span> },
+          { key: "title", header: "المسمى", render: (r) => <span className="font-bold text-[#0e2035]">{r.title}</span> },
           { key: "specialty", header: "التخصص", render: (r) => <span className="text-slate-600 text-sm">{r.specialty_name || "—"}</span> },
           { key: "location", header: "الموقع", render: (r) => <span className="text-xs text-slate-500">{r.governorate || "—"}{r.city ? ` — ${r.city}` : ""}</span> },
-          { key: "wage", header: "الأجر", render: (r) => r.wage ? <span className="font-semibold text-[#0f7f7a] text-sm">{EGP(r.wage)}</span> : <span className="text-slate-400 text-xs">تفاوض</span> },
+          { key: "wage", header: "الأجر", render: (r) => r.wage ? <span className="font-semibold text-[#0d7d78] text-sm">{EGP(r.wage)}</span> : <span className="text-slate-400 text-xs">تفاوض</span> },
           { key: "apps", header: "التقديمات", render: (r) => <Badge tone={r.new_applications ? "teal" : "slate"}><span dir="ltr">{r.applications_count} ({r.new_applications} جديد)</span></Badge> },
           { key: "status", header: "الحالة", render: (r) => <StatusBadge status={r.status} label={STATUS_AR[r.status]} /> },
           { key: "actions", header: "إجراءات", render: (r) => (
@@ -151,8 +151,8 @@ export default function EmployerJobs() {
           <div><label className="kh-label">المهارات (مفصولة بفاصلة)</label><input className="kh-input" value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} placeholder="خياطة ماكينة, تشطيب" /></div>
           <div><label className="kh-label">شروط العمل</label><textarea className="kh-input min-h-20" value={form.conditions} onChange={(e) => setForm({ ...form, conditions: e.target.value })} placeholder="تأمين، انتقال، بدلة عمل..." /></div>
           <div><label className="kh-label">متطلبات إضافية (كل سطر متطلب)</label><textarea className="kh-input min-h-20" value={form.requirements} onChange={(e) => setForm({ ...form, requirements: e.target.value })} /></div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a]">
-            <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" />
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035]">
+            <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             نشر مباشر (بدون نشر: يُحفظ كمسودة)
           </label>
           {msg && <div className="text-sm text-[#dc4545] font-semibold">{msg}</div>}

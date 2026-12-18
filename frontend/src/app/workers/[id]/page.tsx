@@ -26,14 +26,14 @@ export default function WorkerDetailPage() {
   return (
     <PublicShell>
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <Link href="/workers" className="text-sm text-[#0f7f7a] font-semibold">← عودة للبحث</Link>
+        <Link href="/workers" className="text-sm text-[#0d7d78] font-semibold">← عودة للبحث</Link>
 
         <div className="kh-card p-6 mt-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#e8eef5] grid place-items-center text-2xl font-extrabold text-[#10243a]">{w.full_name.slice(0, 1)}</div>
+              <div className="w-16 h-16 rounded-2xl bg-[#e8eef5] grid place-items-center text-[1.5rem] font-extrabold kh-stat-value text-[#0e2035]">{w.full_name.slice(0, 1)}</div>
               <div>
-                <h1 className="text-xl md:text-2xl font-extrabold text-[#10243a]">{w.full_name}</h1>
+                <h1 className="kh-section-title text-[1.3rem] md:text-[1.45rem]">{w.full_name}</h1>
                 <div className="text-sm text-slate-500 mt-0.5">{w.headline || w.specialty}</div>
                 <div className="mt-1"><RatingStars value={w.rating_avg} count={w.rating_count} /></div>
               </div>
@@ -53,38 +53,38 @@ export default function WorkerDetailPage() {
 
           {w.bio && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">نبذة</h2>
+              <h2 className="font-bold text-[#0e2035]">نبذة</h2>
               <p className="text-sm text-slate-600 leading-relaxed mt-1">{w.bio}</p>
             </div>
           )}
 
           {!!w.machine_types?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">الماكينات والخبرة التقنية</h2>
+              <h2 className="font-bold text-[#0e2035]">الماكينات والخبرة التقنية</h2>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {w.machine_types.map((m: string) => <span key={m} className="text-xs bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-slate-600">{m}</span>)}
+                {w.machine_types.map((m: string) => <span key={m} className="text-xs bg-white/55 border border-[#0e2035]/12 rounded-md px-2 py-0.5 text-slate-600">{m}</span>)}
               </div>
             </div>
           )}
 
           {!!w.skills?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">المهارات</h2>
+              <h2 className="font-bold text-[#0e2035]">المهارات</h2>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {w.skills.map((s: string) => <span key={s} className="text-xs bg-[#f0fbfa] border border-[#d9f4f3] rounded-md px-2 py-0.5 text-[#0f7f7a] font-semibold">{s}</span>)}
+                {w.skills.map((s: string) => <span key={s} className="text-xs bg-[#14a39d]/10 border border-[#14a39d]/25 rounded-md px-2 py-0.5 text-[#0d7d78] font-semibold">{s}</span>)}
               </div>
             </div>
           )}
 
           {!!w.portfolio?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">أعمال سابقة</h2>
+              <h2 className="font-bold text-[#0e2035]">أعمال سابقة</h2>
               <div className="grid sm:grid-cols-3 gap-3 mt-2">
                 {w.portfolio.map((p: any) => (
                   <div key={p.id} className="kh-card overflow-hidden">
                     <div className="h-28 bg-[#e8eef5] grid place-items-center text-3xl">🧵</div>
                     <div className="p-3">
-                      <div className="text-sm font-bold text-[#10243a]">{p.title}</div>
+                      <div className="text-sm font-bold text-[#0e2035]">{p.title}</div>
                       <div className="text-xs text-slate-400 line-clamp-2 mt-0.5">{p.description}</div>
                     </div>
                   </div>
@@ -95,11 +95,11 @@ export default function WorkerDetailPage() {
 
           {!!w.experience?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">خبرات مهنية</h2>
+              <h2 className="font-bold text-[#0e2035]">خبرات مهنية</h2>
               <div className="grid gap-2 mt-2">
                 {w.experience.map((e: any) => (
                   <div key={e.id} className="kh-card p-3 text-sm">
-                    <span className="font-bold text-[#10243a]">{e.position || "صنايعي"}</span> — <span className="text-slate-600">{e.org_name}</span>
+                    <span className="font-bold text-[#0e2035]">{e.position || "صنايعي"}</span> — <span className="text-slate-600">{e.org_name}</span>
                     <span className="text-slate-400 text-xs mr-2">· {e.years} سنة</span>
                   </div>
                 ))}
@@ -109,7 +109,7 @@ export default function WorkerDetailPage() {
 
           {!!w.reviews?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">تقييمات من تعاملات مكتملة</h2>
+              <h2 className="font-bold text-[#0e2035]">تقييمات من تعاملات مكتملة</h2>
               <div className="grid gap-2 mt-2">
                 {w.reviews.map((r: any, i: number) => (
                   <div key={i} className="kh-card p-3">
@@ -141,9 +141,9 @@ export default function WorkerDetailPage() {
 
 function InfoCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-slate-50 rounded-lg p-3">
+    <div className="bg-white/55 border border-white/70 rounded-[14px] p-3">
       <div className="text-xs text-slate-400 font-semibold">{label}</div>
-      <div className="text-sm font-bold text-[#10243a] mt-1">{value}</div>
+      <div className="text-sm font-bold text-[#0e2035] mt-1">{value}</div>
     </div>
   );
 }

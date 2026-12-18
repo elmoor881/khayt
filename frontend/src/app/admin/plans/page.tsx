@@ -65,16 +65,16 @@ export default function AdminPlans() {
         subtitle="إنشاء وتعديل الباقات الكامل بلا تعديل كود: الأسعار، الرسائل المخصصة، حد العمال، حدود الوظائف والطلبيات، والأعضاء — مع عروض مؤقتة."
         actions={<button className="kh-btn kh-btn-teal text-xs" onClick={() => { setForm({ name: "", price: 0, included_messages: 20, unique_worker_limit: 10, active_jobs_limit: 2, production_orders_limit: 1, member_limit: 1, search_features: "", visibility: "PROFESSIONAL" }); setNewOpen(true); }}>باقة جديدة</button>}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       <div className="grid md:grid-cols-3 gap-4">
         {data.plans.map((p: any) => (
           <div key={p.id} className={`kh-card p-5 ${!p.active ? "opacity-60" : ""}`}>
             <div className="flex items-center justify-between">
-              <div className="font-extrabold text-[#10243a]">{p.name}</div>
+              <div className="font-extrabold text-[#0e2035]">{p.name}</div>
               <Badge tone={p.active ? "green" : "slate"}>{p.active ? "فعّالة" : "معطّلة"}</Badge>
             </div>
-            <div className="text-xl font-extrabold text-[#0f7f7a] mt-2">{p.price === 0 ? "مجاني" : <Money value={p.price} />}</div>
+            <div className="text-[1.35rem] font-extrabold kh-stat-value text-[#0d7d78] mt-2">{p.price === 0 ? "مجاني" : <Money value={p.price} />}</div>
             {p.promo_price && <div className="text-xs text-[#8a5b12] mt-0.5">عرض مؤقت: <Money value={p.promo_price} /> {p.promo_until ? `حتى ${p.promo_until}` : ""}</div>}
             <div className="grid gap-1 mt-3 text-sm text-slate-600">
               <div>• {new Intl.NumberFormat("ar-EG").format(p.included_messages)} رسالة مخصصة</div>
@@ -90,11 +90,11 @@ export default function AdminPlans() {
         ))}
       </div>
 
-      <h2 className="font-bold text-lg text-[#10243a] mt-8 mb-3">حزم الرصيد الاحتياطي — الأسعار يحددها المدير</h2>
+      <h2 className="font-bold text-lg text-[#0e2035] mt-8 mb-3">حزم الرصيد الاحتياطي — الأسعار يحددها المدير</h2>
       <div className="grid sm:grid-cols-3 gap-4">
         {packs.map((p: any) => (
           <div key={p.id} className="kh-card p-4">
-            <div className="font-bold text-[#10243a]">{p.name}</div>
+            <div className="font-bold text-[#0e2035]">{p.name}</div>
             <div className="flex gap-2 mt-3">
               <div className="flex-1"><label className="kh-label !text-xs">الوحدات</label><input className="kh-input" type="number" defaultValue={p.units} onChange={(e) => { p.units = Number(e.target.value); }} /></div>
               <div className="flex-1"><label className="kh-label !text-xs">السعر</label><input className="kh-input" type="number" defaultValue={p.price} onChange={(e) => { p.price = Number(e.target.value); }} /></div>

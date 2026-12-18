@@ -29,7 +29,7 @@ export default function ContactPage() {
   return (
     <PublicShell>
       <div className="max-w-2xl mx-auto px-4 py-12">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">تواصل معنا</h1>
+        <h1 className="kh-section-title text-[1.35rem]">تواصل معنا</h1>
         <p className="text-sm text-slate-500 mt-2 leading-relaxed">
           للدعم والاستفسارات التجارية وطلبات التوثيق. نرد عبر إشعارات المنصة خلال يوم عمل.
         </p>
@@ -50,8 +50,8 @@ export default function ContactPage() {
           </form>
         </div>
 
-        <div className="kh-card p-4 mt-4 bg-[#f8fafc] text-sm text-slate-600 leading-relaxed">
-          <b className="text-[#10243a]">للإبلاغ عن محتوى:</b> استخدم زر «إبلاغ» داخل المحادثات نفسها — البلاغات تُفحص من الإشراف وقد تؤدي لحظر المحادثة إدارياً.
+        <div className="kh-card p-4 mt-4 bg-white/45 text-sm text-slate-600 leading-relaxed">
+          <b className="text-[#0e2035]">للإبلاغ عن محتوى:</b> استخدم زر «إبلاغ» داخل المحادثات نفسها — البلاغات تُفحص من الإشراف وقد تؤدي لحظر المحادثة إدارياً.
         </div>
       </div>
       {msg && <Toast message={msg} />}

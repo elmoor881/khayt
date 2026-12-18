@@ -42,13 +42,13 @@ export default function EmployerJobDetail() {
 
   return (
     <AppShell role="employer">
-      <Link href="/employer/jobs" className="text-sm text-[#0f7f7a] font-semibold">← كل الوظائف</Link>
+      <Link href="/employer/jobs" className="text-sm text-[#0d7d78] font-semibold">← كل الوظائف</Link>
       <PageHeader
         title={`تقديمات الوظيفة`}
         subtitle={job ? `${job.title} — ${STATUS_AR[job.status]}` : ""}
         actions={job && <StatusBadge status={job.status} label={STATUS_AR[job.status]} />}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!apps}
         rows={apps || []}
@@ -58,7 +58,7 @@ export default function EmployerJobDetail() {
         emptyHint="الإعلانات النشطة تصل للعمال الباحثين تلقائياً."
         columns={[
           { key: "worker", header: "العامل", render: (r) => (
-            <Link href={`/workers/${r.worker_user_id}`} className="font-bold text-[#10243a] hover:text-[#0f7f7a]">{r.full_name}</Link>
+            <Link href={`/workers/${r.worker_user_id}`} className="font-bold text-[#0e2035] hover:text-[#0d7d78]">{r.full_name}</Link>
           ) },
           { key: "spec", header: "التخصص والخبرة", render: (r) => <span className="text-sm text-slate-600">{r.specialty || "—"} · {r.experience_years ?? "—"} سنة</span> },
           { key: "location", header: "الموقع", render: (r) => <span className="text-xs text-slate-500">{r.governorate || "—"}{r.city ? ` — ${r.city}` : ""}</span> },

@@ -39,7 +39,7 @@ export function CreateOrganization() {
 
   return (
     <div className="max-w-xl mx-auto">
-      <h1 className="text-xl font-extrabold text-[#10243a]">أنشئ ملف منشأتك</h1>
+      <h1 className="text-[1.35rem] font-extrabold kh-stat-value text-[#0e2035]">أنشئ ملف منشأتك</h1>
       <p className="text-sm text-slate-500 mt-1 leading-relaxed">
         مرحباً {user?.full_name?.split(" ")[0]} — خطوة واحدة تفصلك عن السوق. عند الإنشاء تُفعَّل باقة <b>Starter</b> المجانية تلقائياً: 20 رسالة مخصصة و10 عمال مستهدفين.
       </p>
@@ -47,8 +47,8 @@ export function CreateOrganization() {
         <div className="grid sm:grid-cols-2 gap-2">
           {ORG_TYPES.map((t) => (
             <button type="button" key={t.value} onClick={() => setOrgType(t.value)}
-              className={`text-right p-3 rounded-xl border-2 transition ${orgType === t.value ? "border-[#16a6a0] bg-[#f0fbfa]" : "border-slate-200"}`}>
-              <div className="font-bold text-sm text-[#10243a]">{t.title}</div>
+              className={`text-right p-3 rounded-xl border-2 transition ${orgType === t.value ? "border-[#14a39d] bg-[#14a39d]/10" : "border-[#0e2035]/12"}`}>
+              <div className="font-bold text-sm text-[#0e2035]">{t.title}</div>
               <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{t.body}</div>
             </button>
           ))}

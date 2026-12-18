@@ -31,14 +31,14 @@ export default function AdminNotifications() {
   return (
     <AppShell role="admin">
       <PageHeader title="Notifications — الإشعارات" subtitle="بث إشعارات عامة أو موجهة — إشعارات النظام مجانية دائماً ولا تُحسب ضمن أي رصيد." />
-      {sent > 0 && <div className="kh-card p-4 mb-4 bg-[#f0fbfa] text-sm font-semibold text-[#0f7f7a]">آخر بث: {sent} مستخدم.</div>}
+      {sent > 0 && <div className="kh-card p-4 mb-4 bg-[#14a39d]/10 text-sm font-semibold text-[#0d7d78]">آخر بث: {sent} مستخدم.</div>}
       <div className="kh-card p-5 grid gap-4 max-w-2xl">
         <div>
           <label className="kh-label">الجمهور المستهدف</label>
           <div className="grid sm:grid-cols-3 gap-2">
             {AUDIENCES.map(([v, l]) => (
               <button key={v} type="button" onClick={() => setForm({ ...form, audience: v })}
-                className={`text-xs p-2.5 rounded-lg border-2 font-semibold transition ${form.audience === v ? "border-[#16a6a0] bg-[#f0fbfa] text-[#0f7f7a]" : "border-slate-200 text-slate-600"}`}>
+                className={`text-xs p-2.5 rounded-lg border-2 font-semibold transition ${form.audience === v ? "border-[#14a39d] bg-[#14a39d]/10 text-[#0d7d78]" : "border-[#0e2035]/12 text-slate-600"}`}>
                 {l}
               </button>
             ))}

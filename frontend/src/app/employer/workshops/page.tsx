@@ -86,13 +86,13 @@ export default function EmployerWorkshops() {
 
       {isWorkshop && myWorkshop && (
         <div className="kh-card p-4 mb-5 grid sm:grid-cols-4 gap-3 text-center">
-          <div className="bg-slate-50 rounded-lg p-3"><div className="text-xl font-extrabold text-[#10243a]">{myWorkshop.machines_count}</div><div className="text-xs text-slate-400">ماكينة</div></div>
-          <div className="bg-slate-50 rounded-lg p-3"><div className="text-xl font-extrabold text-[#10243a]">{myWorkshop.workers_count}</div><div className="text-xs text-slate-400">عامل</div></div>
-          <div className="bg-slate-50 rounded-lg p-3"><div className="text-xl font-extrabold text-[#10243a]">{new Intl.NumberFormat("ar-EG").format(myWorkshop.capacity_per_day || 0)}</div><div className="text-xs text-slate-400">قطعة/يوم</div></div>
-          <div className="bg-slate-50 rounded-lg p-3"><Badge tone={myWorkshop.accepting_orders ? "green" : "slate"}>{myWorkshop.accepting_orders ? "تستقبل طلبيات" : "مغلقة"}</Badge></div>
+          <div className="bg-white/55 border border-white/70 rounded-[14px] p-3"><div className="text-[1.35rem] font-extrabold kh-stat-value text-[#0e2035]">{myWorkshop.machines_count}</div><div className="text-xs text-slate-400">ماكينة</div></div>
+          <div className="bg-white/55 border border-white/70 rounded-[14px] p-3"><div className="text-[1.35rem] font-extrabold kh-stat-value text-[#0e2035]">{myWorkshop.workers_count}</div><div className="text-xs text-slate-400">عامل</div></div>
+          <div className="bg-white/55 border border-white/70 rounded-[14px] p-3"><div className="text-[1.35rem] font-extrabold kh-stat-value text-[#0e2035]">{new Intl.NumberFormat("ar-EG").format(myWorkshop.capacity_per_day || 0)}</div><div className="text-xs text-slate-400">قطعة/يوم</div></div>
+          <div className="bg-white/55 border border-white/70 rounded-[14px] p-3"><Badge tone={myWorkshop.accepting_orders ? "green" : "slate"}>{myWorkshop.accepting_orders ? "تستقبل طلبيات" : "مغلقة"}</Badge></div>
         </div>
       )}
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       <div className="kh-card p-3 grid gap-2 md:grid-cols-5 items-end">
         <div>
@@ -104,8 +104,8 @@ export default function EmployerWorkshops() {
         </div>
         <div><label className="kh-label">التخصص</label><input className="kh-input" value={f.specialty} onChange={(e) => setF({ ...f, specialty: e.target.value })} /></div>
         <div><label className="kh-label">أدنى طاقة</label><input className="kh-input" type="number" min="0" value={f.min_capacity} onChange={(e) => setF({ ...f, min_capacity: e.target.value })} /></div>
-        <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a] h-10">
-          <input type="checkbox" checked={f.accepting} onChange={(e) => setF({ ...f, accepting: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" /> تستقبل طلبيات
+        <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035] h-10">
+          <input type="checkbox" checked={f.accepting} onChange={(e) => setF({ ...f, accepting: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" /> تستقبل طلبيات
         </label>
         <button className="kh-btn kh-btn-teal" onClick={load}>بحث</button>
       </div>
@@ -132,8 +132,8 @@ export default function EmployerWorkshops() {
             <div><label className="kh-label">الطاقة اليومية (قطعة)</label><input className="kh-input" type="number" min="0" value={form.capacity_per_day} onChange={(e) => setForm({ ...form, capacity_per_day: e.target.value })} /></div>
             <div><label className="kh-label">أدنى كمية</label><input className="kh-input" type="number" min="1" value={form.min_order_qty} onChange={(e) => setForm({ ...form, min_order_qty: e.target.value })} /></div>
             <div><label className="kh-label">زمن التنفيذ الافتراضي (أيام)</label><input className="kh-input" type="number" min="0" value={form.lead_time_days} onChange={(e) => setForm({ ...form, lead_time_days: e.target.value })} /></div>
-            <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a] self-end pb-2">
-              <input type="checkbox" checked={form.accepting_orders} onChange={(e) => setForm({ ...form, accepting_orders: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" /> نستقبل الطلبيات
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035] self-end pb-2">
+              <input type="checkbox" checked={form.accepting_orders} onChange={(e) => setForm({ ...form, accepting_orders: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" /> نستقبل الطلبيات
             </label>
           </div>
           <div><label className="kh-label">التخصصات (مفصولة بفاصلة)</label><input className="kh-input" value={form.specialties} onChange={(e) => setForm({ ...form, specialties: e.target.value })} placeholder="خياطة ماكينة, تشطيب, قص" /></div>

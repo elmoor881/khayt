@@ -35,7 +35,7 @@ export default function AdminInvoices() {
         searchable
         searchKeys={["org_name", "description"]}
         columns={[
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "desc", header: "الوصف", render: (r) => <span className="text-sm text-slate-600 max-w-72 block truncate">{r.description}</span> },
           { key: "kind", header: "النوع", render: (r) => <span className="text-xs text-slate-500">{r.kind === "SUBSCRIPTION" ? "اشتراك" : "حزمة احتياطية"}</span> },
           { key: "amount", header: "المبلغ", render: (r) => <Money value={r.amount} /> },

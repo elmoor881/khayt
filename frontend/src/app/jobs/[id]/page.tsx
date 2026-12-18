@@ -54,12 +54,12 @@ export default function JobDetailPage() {
   return (
     <PublicShell>
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <Link href="/jobs" className="text-sm text-[#0f7f7a] font-semibold">← عودة للوظائف</Link>
+        <Link href="/jobs" className="text-sm text-[#0d7d78] font-semibold">← عودة للوظائف</Link>
 
         <div className="kh-card p-6 mt-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl md:text-2xl font-extrabold text-[#10243a]">{job.title}</h1>
+              <h1 className="kh-section-title text-[1.3rem] md:text-[1.45rem]">{job.title}</h1>
               <div className="text-sm text-slate-500 mt-1">{job.organization.name} · {job.location.governorate}{job.location.city ? ` — ${job.location.city}` : ""}</div>
             </div>
             <StatusBadge status={job.status} label={STATUS_AR[job.status]} />
@@ -75,37 +75,37 @@ export default function JobDetailPage() {
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3 mt-5">
-            <div className="bg-slate-50 rounded-lg p-4">
+            <div className="bg-white/55 border border-white/70 rounded-[14px] p-4">
               <div className="text-xs text-slate-400 font-semibold">الأجر</div>
-              <div className="text-lg font-extrabold text-[#0f7f7a] mt-1">{job.wage != null ? <Money value={job.wage} /> : "بالتفاوض"} <span className="text-sm text-slate-400 font-medium">{job.wage_type ? ETYPE_AR[job.wage_type] || "" : ""}</span></div>
+              <div className="text-lg font-extrabold text-[#0d7d78] mt-1">{job.wage != null ? <Money value={job.wage} /> : "بالتفاوض"} <span className="text-sm text-slate-400 font-medium">{job.wage_type ? ETYPE_AR[job.wage_type] || "" : ""}</span></div>
             </div>
-            <div className="bg-slate-50 rounded-lg p-4">
+            <div className="bg-white/55 border border-white/70 rounded-[14px] p-4">
               <div className="text-xs text-slate-400 font-semibold">التقديمات والزيارات</div>
-              <div className="text-lg font-extrabold text-[#10243a] mt-1" dir="ltr">{job.applications_count} / {job.views_count}</div>
+              <div className="text-lg font-extrabold text-[#0e2035] mt-1" dir="ltr">{job.applications_count} / {job.views_count}</div>
             </div>
           </div>
 
           {job.conditions && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">شروط العمل</h2>
+              <h2 className="font-bold text-[#0e2035]">شروط العمل</h2>
               <p className="text-sm text-slate-600 leading-relaxed mt-1 whitespace-pre-line">{job.conditions}</p>
             </div>
           )}
 
           {!!job.skills?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">المهارات المطلوبة</h2>
+              <h2 className="font-bold text-[#0e2035]">المهارات المطلوبة</h2>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                {job.skills.map((s: string) => <span key={s} className="text-xs bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-slate-600">{s}</span>)}
+                {job.skills.map((s: string) => <span key={s} className="text-xs bg-white/55 border border-[#0e2035]/12 rounded-md px-2 py-0.5 text-slate-600">{s}</span>)}
               </div>
             </div>
           )}
 
           {!!job.requirements?.length && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">متطلبات إضافية</h2>
+              <h2 className="font-bold text-[#0e2035]">متطلبات إضافية</h2>
               <ul className="mt-2 grid gap-1.5 text-sm text-slate-600">
-                {job.requirements.map((r: string, i: number) => <li key={i} className="flex gap-2"><span className="text-[#16a6a0]">●</span>{r}</li>)}
+                {job.requirements.map((r: string, i: number) => <li key={i} className="flex gap-2"><span className="text-[#0d7d78]">●</span>{r}</li>)}
               </ul>
             </div>
           )}
@@ -113,9 +113,9 @@ export default function JobDetailPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             {loading ? null : isWorker && job.status === "PUBLISHED" ? (
               job.my_application ? (
-                <div className="kh-card w-full p-3 flex items-center justify-between bg-[#f0fbfa]">
-                  <span className="text-sm font-semibold text-[#0f7f7a]">قدّمت لهذه الوظيفة — الحالة: {STATUS_AR[job.my_application.status]}</span>
-                  <Link href="/worker/applications" className="text-xs font-bold text-[#0f7f7a]">متابعة التقديم ←</Link>
+                <div className="kh-card w-full p-3 flex items-center justify-between bg-[#14a39d]/10">
+                  <span className="text-sm font-semibold text-[#0d7d78]">قدّمت لهذه الوظيفة — الحالة: {STATUS_AR[job.my_application.status]}</span>
+                  <Link href="/worker/applications" className="text-xs font-bold text-[#0d7d78]">متابعة التقديم ←</Link>
                 </div>
               ) : (
                 <button className="kh-btn kh-btn-teal" onClick={() => setApplyOpen(true)}>التقديم على الوظيفة</button>
@@ -129,9 +129,9 @@ export default function JobDetailPage() {
           </div>
         </div>
 
-        <div className="kh-card p-4 mt-4 bg-[#f8fafc] border-dashed">
+        <div className="kh-card p-4 mt-4 bg-white/45 border-dashed">
           <div className="text-xs text-slate-500 leading-relaxed">
-            <b className="text-[#10243a]">ملاحظة:</b> KHAYT لا يتخذ أي عمولة من أجرك أو من قيمة الاتفاق — التواصل والأجر بينك وبين صاحب العمل مباشر تماماً.
+            <b className="text-[#0e2035]">ملاحظة:</b> KHAYT لا يتخذ أي عمولة من أجرك أو من قيمة الاتفاق — التواصل والأجر بينك وبين صاحب العمل مباشر تماماً.
           </div>
         </div>
       </div>

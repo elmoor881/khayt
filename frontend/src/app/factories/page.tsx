@@ -16,7 +16,7 @@ export default function FactoriesPage() {
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">المصانع والعلامات</h1>
+        <h1 className="kh-section-title text-[1.35rem]">المصانع والعلامات</h1>
         <p className="text-sm text-slate-500 mt-1">ملفات مصانع وعلامات الملابس على المنصة — الموثّق منها راجعت مستنداتها الإدارة.</p>
         {error && <ErrorNote message={error} onRetry={() => location.reload()} />}
         {!data && !error && <Spinner />}

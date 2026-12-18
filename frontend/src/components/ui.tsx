@@ -73,7 +73,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Spinner({ label = "جارٍ التحميل..." }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-slate-500" role="status" aria-live="polite">
-      <span className="inline-block w-5 h-5 border-[3px] border-slate-200 border-t-[#16a6a0] rounded-full animate-spin" />
+      <span className="inline-block w-5 h-5 border-[3px] border-[#0e2035]/12 border-t-[#14a39d] rounded-full animate-spin" />
       <span className="text-sm">{label}</span>
     </div>
   );

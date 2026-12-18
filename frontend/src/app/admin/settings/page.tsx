@@ -35,17 +35,17 @@ export default function AdminSettings() {
   return (
     <AppShell role="admin">
       <PageHeader title="System Settings — إعدادات النظام" subtitle="سياسات قابلة للضبط من الإدارة — أوزان البحث، صلاحية الاحتياطي، وسياسات التجديد. سياسة العمولات مقفلة نهائياً." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <div className="grid gap-3">
         {rows.map((s: any) => (
           <div key={s.key} className="kh-card p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-[#10243a]" dir="ltr">{s.key}</span>
+                <span className="font-bold text-sm text-[#0e2035]" dir="ltr">{s.key}</span>
                 {sensitive(s.key) && <Badge tone="red">مقفلة نهائياً</Badge>}
               </div>
               <div className="text-xs text-slate-500 mt-1">{s.description}</div>
-              <div className="mt-2 text-sm bg-slate-50 rounded-lg p-2.5 font-mono text-xs break-all" dir="ltr">{s.value}</div>
+              <div className="mt-2 text-sm bg-white/55 border border-white/70 rounded-[14px] p-2.5 font-mono text-xs break-all" dir="ltr">{s.value}</div>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-slate-400 whitespace-nowrap">آخر تحديث {fmtDateTime(s.updated_at)}</span>
@@ -63,9 +63,9 @@ export default function AdminSettings() {
 
       {editing && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-[#10243a]/50" onClick={() => setEditing(null)} />
+          <div className="absolute inset-0 bg-[#0e2035]/50" onClick={() => setEditing(null)} />
           <div className="relative kh-card p-5 w-full max-w-lg kh-anim-in">
-            <h2 className="font-bold text-lg text-[#10243a] mb-1">تعديل: {editing.key}</h2>
+            <h2 className="font-bold text-lg text-[#0e2035] mb-1">تعديل: {editing.key}</h2>
             <p className="text-xs text-slate-500 mb-4">{editing.description}</p>
             <textarea className="kh-input min-h-28 font-mono text-xs" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} />
             {editing.key === "search_weights" && (

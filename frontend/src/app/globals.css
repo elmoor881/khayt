@@ -102,6 +102,8 @@ body::after {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+  /* يسمح للبطاقة بالانكماش داخل شبكات/فليكس — يمنع الفيض الأفقي على الجوال */
+  min-width: 0;
 }
 
 .kh-card-hover:hover {

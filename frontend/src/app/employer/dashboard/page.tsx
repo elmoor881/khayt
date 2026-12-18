@@ -51,7 +51,7 @@ export default function EmployerDashboard() {
         <>
           <BalanceMini balance={balance} />
           {balance.subscription?.expired && (
-            <div className="kh-card p-3 mb-4 bg-[#fdf0dd] text-sm font-semibold text-[#8a5b12]">
+            <div className="kh-card p-3 mb-4 bg-[#e9a23b]/10 border border-[#e9a23b]/30 text-[0.82rem] font-semibold text-[#8a5b12]">
               دورة الاشتراك انتهت — جدّد من صفحة الاشتراك لاستعادة الرسائل المخصصة (رصيدك الاحتياطي محفوظ كما هو).
             </div>
           )}
@@ -68,17 +68,17 @@ export default function EmployerDashboard() {
       <div className="grid lg:grid-cols-2 gap-5 mt-5">
         <div className="kh-card p-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-[#10243a]">وظائفي</h2>
-            <Link href="/employer/jobs" className="text-xs font-bold text-[#0f7f7a]">الكل ←</Link>
+            <h2 className="font-bold text-[#0e2035]">وظائفي</h2>
+            <Link href="/employer/jobs" className="text-xs font-bold text-[#0d7d78]">الكل ←</Link>
           </div>
           {!jobs.length ? (
             <div className="text-sm text-slate-400 text-center py-8 leading-relaxed">
-              لم تنشر وظائف بعد — <Link href="/employer/jobs" className="text-[#0f7f7a] font-bold">انشر أول وظيفة</Link> (حد باقتك: {balance?.subscription ? "وفق الخطة" : "—"})
+              لم تنشر وظائف بعد — <Link href="/employer/jobs" className="text-[#0d7d78] font-bold">انشر أول وظيفة</Link> (حد باقتك: {balance?.subscription ? "وفق الخطة" : "—"})
             </div>
           ) : jobs.slice(0, 5).map((j: any) => (
-            <div key={j.id} className="py-2.5 border-b border-slate-100 last:border-0">
+            <div key={j.id} className="py-2.5 border-b border-[#0e2035]/6 last:border-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-sm text-[#10243a] truncate">{j.title}</span>
+                <span className="font-semibold text-sm text-[#0e2035] truncate">{j.title}</span>
                 <Badge tone={j.status === "PUBLISHED" ? "teal" : j.status === "REVIEWING" ? "amber" : "slate"}>{j.status}</Badge>
               </div>
               <div className="text-xs text-slate-400 mt-0.5">{j.applications_count} تقديم · {j.new_applications} جديد · {timeAgo(j.created_at as string)}</div>
@@ -87,10 +87,10 @@ export default function EmployerDashboard() {
         </div>
 
         <div className="kh-card p-4">
-          <h2 className="font-bold text-[#10243a] mb-3">آخر الإشعارات</h2>
+          <h2 className="font-bold text-[#0e2035] mb-3">آخر الإشعارات</h2>
           {!notifs.length ? <div className="text-sm text-slate-400 text-center py-8">لا إشعارات بعد.</div> : notifs.map((n: any) => (
-            <div key={n.id} className="py-2.5 border-b border-slate-100 last:border-0">
-              <div className="text-sm font-semibold text-[#10243a]">{n.title}</div>
+            <div key={n.id} className="py-2.5 border-b border-[#0e2035]/6 last:border-0">
+              <div className="text-sm font-semibold text-[#0e2035]">{n.title}</div>
               <div className="text-xs text-slate-500 mt-0.5">{n.body}</div>
               <div className="text-[10px] text-slate-400 mt-1">{timeAgo(n.created_at)}</div>
             </div>

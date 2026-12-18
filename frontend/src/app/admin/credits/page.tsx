@@ -43,32 +43,32 @@ export default function AdminCredits() {
         subtitle="الأرصدة وسجل الحركات الكامل (شحن/خصم/استرداد) — التعديل اليدوي بصلاحية مستقلة وسبب إلزامي موثق (9.2)."
         actions={<button className="kh-btn kh-btn-teal text-xs" onClick={() => setAdjustOpen(true)}>تعديل رصيد (تعويض/تصحيح)</button>}
       />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       <div className="grid grid-cols-2 gap-4 mb-5">
         <StatCard title="إجمالي الوحدات الاحتياطية" value={data.totals.balance} tone="amber" />
         <StatCard title="منشآت لديها أرصدة" value={data.totals.orgs} tone="navy" />
       </div>
 
-      <h2 className="font-bold text-lg text-[#10243a] mb-3">المحافظ</h2>
+      <h2 className="font-bold text-lg text-[#0e2035] mb-3">المحافظ</h2>
       <DataTable
         rows={data.wallets || []}
         columns={[
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "balance", header: "الرصيد", render: (r) => <span dir="ltr" className="font-extrabold text-lg text-[#8a5b12]">{r.balance}</span> },
           { key: "txs", header: "عدد الحركات", render: (r) => <span dir="ltr">{r.tx_count}</span> },
           { key: "updated", header: "آخر تحديث", render: (r) => <span className="text-xs text-slate-400">{fmtDateTime(r.updated_at)}</span> },
         ]}
       />
 
-      <h2 className="font-bold text-lg text-[#10243a] mt-8 mb-3">سجل الحركات (آخر 100)</h2>
+      <h2 className="font-bold text-lg text-[#0e2035] mt-8 mb-3">سجل الحركات (آخر 100)</h2>
       <DataTable
         rows={data.transactions || []}
         searchable
         searchKeys={["org_name", "reason"]}
         columns={[
           { key: "when", header: "الوقت", render: (r) => <span className="text-xs text-slate-500">{fmtDateTime(r.created_at)}</span> },
-          { key: "org", header: "المنشأة", render: (r) => <span className="text-sm font-semibold text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="text-sm font-semibold text-[#0e2035]">{r.org_name}</span> },
           { key: "type", header: "النوع", render: (r) => <Badge tone={r.transaction_type === "PURCHASE" || r.transaction_type === "ADJUSTMENT_ADD" || r.transaction_type === "GRANT" ? "green" : r.transaction_type === "DEDUCTION" ? "amber" : "slate"}>{TX_AR[r.transaction_type] || r.transaction_type}</Badge> },
           { key: "qty", header: "الكمية", render: (r) => <span dir="ltr" className={`font-bold text-sm ${["DEDUCTION", "ADJUSTMENT_SUB", "EXPIRY"].includes(r.transaction_type) ? "text-[#dc4545]" : "text-[#0e7a4f]"}`}>{["DEDUCTION", "ADJUSTMENT_SUB", "EXPIRY"].includes(r.transaction_type) ? "−" : "+"}{r.quantity}</span> },
           { key: "before", header: "قبل", render: (r) => <span dir="ltr" className="text-sm">{r.balance_before}</span> },

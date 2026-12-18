@@ -1,5 +1,5 @@
 "use client";
-// ====== جدول بيانات عام + بحث ======
+// ====== جدول بيانات زجاجي مضغوط: بحث أنيق + رأس مثبت + تمرير أفقي آمن للجوال ======
 import { ReactNode, useMemo, useState } from "react";
 import { Spinner, EmptyState } from "./ui";
 
@@ -37,15 +37,26 @@ export function DataTable<T extends { id?: string }>({
     <div>
       {searchable && (
         <div className="mb-3">
-          <input className="kh-input max-w-xs" placeholder="بحث سريع..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="بحث في الجدول" />
+          <div className="relative max-w-xs">
+            <svg className="absolute inset-y-0 start-2.5 my-auto pointer-events-none text-slate-400" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+            </svg>
+            <input
+              className="kh-input !ps-8 !text-[0.82rem] !py-2"
+              placeholder="بحث سريع..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="بحث في الجدول"
+            />
+          </div>
         </div>
       )}
-      <div className="kh-card overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="kh-card overflow-x-auto kh-density-tight">
+        <table className="kh-table">
           <thead>
-            <tr className="bg-[#f1f5f9] text-slate-600 text-xs">
+            <tr>
               {columns.map((c) => (
-                <th key={c.key} className={`text-right font-semibold px-3 py-2.5 whitespace-nowrap ${c.className || ""}`}>{c.header}</th>
+                <th key={c.key} className={c.className}>{c.header}</th>
               ))}
             </tr>
           </thead>
@@ -53,11 +64,11 @@ export function DataTable<T extends { id?: string }>({
             {filtered.map((row, i) => (
               <tr
                 key={row.id ?? String(i)}
-                className={`border-t border-slate-100 hover:bg-[#f8fafc] ${onRowClick ? "cursor-pointer" : ""}`}
+                className={onRowClick ? "cursor-pointer" : ""}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-3 py-2.5 align-middle ${c.className || ""}`}>{c.render(row)}</td>
+                  <td key={c.key} className={c.className}>{c.render(row)}</td>
                 ))}
               </tr>
             ))}

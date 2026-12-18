@@ -40,21 +40,21 @@ export default function MessageBalancePage() {
 
       <div className="grid lg:grid-cols-2 gap-5 mt-6">
         <div>
-          <h2 className="font-bold text-lg text-[#10243a] mb-3">سجل الاستهلاك (message_usage)</h2>
+          <h2 className="font-bold text-lg text-[#0e2035] mb-3">سجل الاستهلاك (message_usage)</h2>
           <DataTable
             loading={!usage}
             rows={usage?.usage || []}
             emptyTitle="لا استهلاك بعد"
             columns={[
               { key: "when", header: "الوقت", render: (r) => <span className="text-xs text-slate-500">{fmtDateTime(r.created_at)}</span> },
-              { key: "worker", header: "العامل", render: (r) => <span className="text-sm font-semibold text-[#10243a]">{r.worker_name || "—"}</span> },
+              { key: "worker", header: "العامل", render: (r) => <span className="text-sm font-semibold text-[#0e2035]">{r.worker_name || "—"}</span> },
               { key: "source", header: "مصدر الخصم", render: (r) => <Badge tone={r.credit_source === "PACKAGE" ? "teal" : "amber"}>{SOURCE_AR[r.credit_source]}</Badge> },
               { key: "msg", header: "الرسالة", render: (r) => <span className="text-xs text-slate-400 line-clamp-1 max-w-40 block">{r.message_preview || "—"}</span> },
             ]}
           />
         </div>
         <div>
-          <h2 className="font-bold text-lg text-[#10243a] mb-3">حركات الرصيد الاحتياطي (reserve_transactions)</h2>
+          <h2 className="font-bold text-lg text-[#0e2035] mb-3">حركات الرصيد الاحتياطي (reserve_transactions)</h2>
           <DataTable
             loading={!usage}
             rows={usage?.reserve_transactions || []}
@@ -63,7 +63,7 @@ export default function MessageBalancePage() {
               { key: "when", header: "الوقت", render: (r) => <span className="text-xs text-slate-500">{fmtDateTime(r.created_at)}</span> },
               { key: "type", header: "النوع", render: (r) => <Badge tone={r.transaction_type === "PURCHASE" ? "green" : r.transaction_type === "DEDUCTION" ? "amber" : "slate"}>{TX_AR[r.transaction_type] || r.transaction_type}</Badge> },
               { key: "qty", header: "الكمية", render: (r) => <span dir="ltr" className={`font-bold text-sm ${r.transaction_type.includes("DEDUCTION") || r.transaction_type.includes("SUB") ? "text-[#dc4545]" : "text-[#0e7a4f]"}`}>{r.transaction_type.includes("DEDUCTION") || r.transaction_type.includes("SUB") ? "-" : "+"}{r.quantity}</span> },
-              { key: "balance", header: "الرصيد بعدها", render: (r) => <span dir="ltr" className="text-sm font-bold text-[#10243a]">{r.balance_after}</span> },
+              { key: "balance", header: "الرصيد بعدها", render: (r) => <span dir="ltr" className="text-sm font-bold text-[#0e2035]">{r.balance_after}</span> },
               { key: "reason", header: "السبب", render: (r) => <span className="text-xs text-slate-500 line-clamp-1 max-w-40 block">{r.reason || "—"}</span> },
             ]}
           />

@@ -50,12 +50,12 @@ export default function ProductionOrderPage() {
   return (
     <PublicShell>
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <Link href="/production-orders" className="text-sm text-[#0f7f7a] font-semibold">← عودة للطلبيات</Link>
+        <Link href="/production-orders" className="text-sm text-[#0d7d78] font-semibold">← عودة للطلبيات</Link>
 
         <div className="kh-card p-6 mt-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl md:text-2xl font-extrabold text-[#10243a]">{o.product_type}</h1>
+              <h1 className="kh-section-title text-[1.3rem] md:text-[1.45rem]">{o.product_type}</h1>
               <div className="text-sm text-slate-500 mt-1">{o.organization.name} · <span dir="ltr">{new Intl.NumberFormat("ar-EG").format(o.quantity)} قطعة</span></div>
             </div>
             <StatusBadge status={o.status} label={o.status_ar || STATUS_AR[o.status]} />
@@ -74,26 +74,26 @@ export default function ProductionOrderPage() {
 
           {o.specs && (
             <div className="mt-5">
-              <h2 className="font-bold text-[#10243a]">المواصفات الفنية</h2>
+              <h2 className="font-bold text-[#0e2035]">المواصفات الفنية</h2>
               <p className="text-sm text-slate-600 leading-relaxed mt-1 whitespace-pre-line">{o.specs}</p>
             </div>
           )}
           {o.materials && (
             <div className="mt-4">
-              <h2 className="font-bold text-[#10243a]">الخامات</h2>
+              <h2 className="font-bold text-[#0e2035]">الخامات</h2>
               <p className="text-sm text-slate-600 leading-relaxed mt-1">{o.materials}</p>
             </div>
           )}
           {o.quality_terms && (
             <div className="mt-4">
-              <h2 className="font-bold text-[#10243a]">شروط الجودة</h2>
+              <h2 className="font-bold text-[#0e2035]">شروط الجودة</h2>
               <p className="text-sm text-slate-600 leading-relaxed mt-1">{o.quality_terms}</p>
             </div>
           )}
           {!!o.specs_list?.length && (
             <div className="mt-4 grid gap-1.5">
               {o.specs_list.map((s: any, i: number) => (
-                <div key={i} className="text-sm text-slate-600 flex gap-2"><span className="text-[#16a6a0]">●</span><b className="text-[#10243a]">{s.spec_key}:</b> {s.spec_value}</div>
+                <div key={i} className="text-sm text-slate-600 flex gap-2"><span className="text-[#0d7d78]">●</span><b className="text-[#0e2035]">{s.spec_key}:</b> {s.spec_value}</div>
               ))}
             </div>
           )}
@@ -115,16 +115,16 @@ export default function ProductionOrderPage() {
         {/* العروض */}
         {(!!d.bids?.length || isFactory) && (
           <div className="kh-card p-5 mt-4">
-            <h2 className="font-bold text-lg text-[#10243a]">عروض الورش {isFactory ? "— للمقارنة" : ""}</h2>
+            <h2 className="kh-section-title text-[1.05rem]">عروض الورش {isFactory ? "— للمقارنة" : ""}</h2>
             {!d.bids?.length ? (
               <div className="text-sm text-slate-400 py-6 text-center">لا عروض بعد — الورش تُبلَّغ بالطلبيات الجديدة.</div>
             ) : (
               <div className="grid gap-3 mt-3">
                 {d.bids.map((b: any) => (
-                  <div key={b.id} className={`p-4 rounded-xl border-2 ${b.status === "ACCEPTED" ? "border-[#16a6a0] bg-[#f0fbfa]" : "border-slate-200"}`}>
+                  <div key={b.id} className={`p-4 rounded-xl border-2 ${b.status === "ACCEPTED" ? "border-[#14a39d] bg-[#14a39d]/10" : "border-[#0e2035]/12"}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-bold text-[#10243a]">{b.bidder_name}</div>
+                        <div className="font-bold text-[#0e2035]">{b.bidder_name}</div>
                         <div className="text-xs text-slate-500 mt-0.5">
                           {b.bidder_verification === "APPROVED" ? "موثّقة · " : ""}تقييم {b.bidder_rating?.toFixed?.(1) || b.bidder_rating || "—"} · طاقة {b.capacity_per_day ? new Intl.NumberFormat("ar-EG").format(b.capacity_per_day) : "—"} قطعة/يوم
                         </div>
@@ -132,10 +132,10 @@ export default function ProductionOrderPage() {
                       <StatusBadge status={b.status} label={STATUS_AR[b.status]} />
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm">
-                      <div><span className="text-slate-400 text-xs block">سعر الوحدة</span><b className="text-[#10243a]"><Money value={b.unit_price} /></b></div>
-                      <div><span className="text-slate-400 text-xs block">الإجمالي</span><b className="text-[#0f7f7a]"><Money value={b.total_price} /></b></div>
-                      <div><span className="text-slate-400 text-xs block">مدة التنفيذ</span><b className="text-[#10243a]">{b.duration_days} يوم</b></div>
-                      <div><span className="text-slate-400 text-xs block">تاريخ العرض</span><b className="text-[#10243a]">{fmtDate(b.created_at)}</b></div>
+                      <div><span className="text-slate-400 text-xs block">سعر الوحدة</span><b className="text-[#0e2035]"><Money value={b.unit_price} /></b></div>
+                      <div><span className="text-slate-400 text-xs block">الإجمالي</span><b className="text-[#0d7d78]"><Money value={b.total_price} /></b></div>
+                      <div><span className="text-slate-400 text-xs block">مدة التنفيذ</span><b className="text-[#0e2035]">{b.duration_days} يوم</b></div>
+                      <div><span className="text-slate-400 text-xs block">تاريخ العرض</span><b className="text-[#0e2035]">{fmtDate(b.created_at)}</b></div>
                     </div>
                     {b.conditions && <div className="text-xs text-slate-500 mt-2">شروط: {b.conditions}</div>}
                     {b.notes && <div className="text-xs text-slate-500 mt-1">ملاحظات: {b.notes}</div>}
@@ -197,9 +197,9 @@ export default function ProductionOrderPage() {
 
 function Cell({ label, value }: { label: string; value: any }) {
   return (
-    <div className="bg-slate-50 rounded-lg p-3">
+    <div className="bg-white/55 border border-white/70 rounded-[14px] p-3">
       <div className="text-xs text-slate-400 font-semibold">{label}</div>
-      <div className="text-sm font-bold text-[#10243a] mt-1">{value}</div>
+      <div className="text-sm font-bold text-[#0e2035] mt-1">{value}</div>
     </div>
   );
 }

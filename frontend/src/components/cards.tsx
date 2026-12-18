@@ -6,7 +6,7 @@ import { EGP, timeAgo } from "@/lib/client";
 
 export function JobCard({ job }: { job: any }) {
   return (
-    <Link href={`/jobs/${job.id}`} className="kh-card kh-card-hover p-4 block">
+    <Link href={`/jobs/${job.id}`} className="kh-card kh-card-hover p-4 block min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-extrabold text-[#0e2035] truncate text-[0.92rem]">{job.title}</div>
@@ -40,7 +40,7 @@ export function wageTypeAr(t: string | null): string {
 
 export function WorkerCard({ worker, score }: { worker: any; score?: number }) {
   return (
-    <div className="kh-card kh-card-hover p-4">
+    <div className="kh-card kh-card-hover p-4 min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex items-center gap-2.5">
           <span className="w-9 h-9 rounded-[12px] grid place-items-center text-white text-[0.82rem] font-extrabold shrink-0 shadow-[0_4px_12px_rgba(14,32,53,0.22)]" style={{ background: "var(--khayt-gradient)" }}>{(worker.full_name || "؟").trim()[0]}</span>
@@ -87,7 +87,7 @@ export function ContactWorkerButton({ workerId }: { workerId: string }) {
 
 export function WorkshopCard({ w }: { w: any }) {
   return (
-    <Link href={`/workshops/${w.id}`} className="kh-card kh-card-hover p-4 block">
+    <Link href={`/workshops/${w.id}`} className="kh-card kh-card-hover p-4 block min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-extrabold text-[#0e2035] truncate text-[0.92rem]">{w.name}</div>
@@ -127,7 +127,7 @@ export function WorkshopCard({ w }: { w: any }) {
 
 export function ProductionOrderCard({ order }: { order: any }) {
   return (
-    <Link href={`/production-orders/${order.id}`} className="kh-card kh-card-hover p-4 block">
+    <Link href={`/production-orders/${order.id}`} className="kh-card kh-card-hover p-4 block min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-extrabold text-[#0e2035] truncate text-[0.92rem]">{order.product_type}</div>
@@ -150,7 +150,7 @@ export function ProductionOrderCard({ order }: { order: any }) {
 
 export function FactoryCard({ org }: { org: any }) {
   return (
-    <div className="kh-card kh-card-hover p-4">
+    <div className="kh-card kh-card-hover p-4 min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-extrabold text-[#0e2035] truncate text-[0.92rem]">{org.name}</div>
@@ -173,7 +173,7 @@ export function ServiceCard({ s }: { s: any }) {
     MAINTENANCE: "صيانة ماكينات", SAMPLING: "تصنيع عينات", TECHNICAL: "خدمة فنية", OTHER: "أخرى",
   };
   return (
-    <div className="kh-card kh-card-hover p-4">
+    <div className="kh-card kh-card-hover p-4 min-w-0">
       <div className="flex items-center gap-2">
         <Badge tone="teal">{TYPES[s.service_type] || s.service_type}</Badge>
         <span className="text-[0.7rem] text-slate-400">{s.org_name} · {s.governorate || ""}</span>

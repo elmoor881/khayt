@@ -26,14 +26,14 @@ export default function AdminOrders() {
   return (
     <AppShell role="admin">
       <PageHeader title="Production Orders — طلبيات الإنتاج" subtitle="كل الطلبيات وحالاتها الإحدى عشرة وعروضها." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
         searchable
         searchKeys={["product_type", "org_name"]}
         columns={[
-          { key: "product", header: "الطلبية", render: (r) => <span className="font-bold text-sm text-[#10243a] max-w-64 block truncate">{r.product_type}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
+          { key: "product", header: "الطلبية", render: (r) => <span className="font-bold text-sm text-[#0e2035] max-w-64 block truncate">{r.product_type}{r.is_demo ? <Badge tone="amber">عرض</Badge> : null}</span> },
           { key: "org", header: "المصنع", render: (r) => <span className="text-sm text-slate-600">{r.org_name}</span> },
           { key: "qty", header: "الكمية", render: (r) => <span dir="ltr">{new Intl.NumberFormat("ar-EG").format(r.quantity)}</span> },
           { key: "price", header: "السعر المستهدف", render: (r) => r.target_price ? EGP(r.target_price) : "—" },

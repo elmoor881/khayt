@@ -33,13 +33,13 @@ export default function WorkersPage() {
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">العمال والصنايعية</h1>
+        <h1 className="kh-section-title text-[1.35rem]">العمال والصنايعية</h1>
         <p className="text-sm text-slate-500 mt-1">
           محرك بحث حتمي بدرجة مطابقة قابلة للضبط — <b>بلا ذكاء اصطناعي</b>: كل النتائج مُرتّبة بمعادلة معلنة من مهارتك الفلاتر.
         </p>
 
         <details className="kh-card p-4 mt-5" open>
-          <summary className="font-bold text-[#10243a] cursor-pointer">فلاتر البحث المتقدمة</summary>
+          <summary className="font-bold text-[#0e2035] cursor-pointer">فلاتر البحث المتقدمة</summary>
           <div className="grid gap-3 md:grid-cols-3 mt-4">
             <div>
               <label className="kh-label">بحث بالاسم</label>
@@ -87,8 +87,8 @@ export default function WorkersPage() {
                 {[3, 3.5, 4, 4.5].map((r) => <option key={r} value={r}>{r}+</option>)}
               </select>
             </div>
-            <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a] self-end pb-1">
-              <input type="checkbox" checked={f.verified} onChange={set("verified")} className="w-4 h-4 accent-[#16a6a0]" />
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035] self-end pb-1">
+              <input type="checkbox" checked={f.verified} onChange={set("verified")} className="w-4 h-4 accent-[#14a39d]" />
               الموثّقون فقط
             </label>
           </div>

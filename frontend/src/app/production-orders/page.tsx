@@ -25,9 +25,9 @@ export default function ProductionOrdersPage() {
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-[#10243a]">طلبيات إنتاج</h1>
+        <h1 className="kh-section-title text-[1.35rem]">طلبيات إنتاج</h1>
         <p className="text-sm text-slate-500 mt-1">
-          مصانع تبحث عن ورش منفذة: كمية، مواصفات فنية، خامات، موعد تسليم — والورش تقدّم عروضها بالسعر والمدة. <b className="text-[#0f7f7a]">لا خصم أي نسبة من قيمة الاتفاق.</b>
+          مصانع تبحث عن ورش منفذة: كمية، مواصفات فنية، خامات، موعد تسليم — والورش تقدّم عروضها بالسعر والمدة. <b className="text-[#0d7d78]">لا خصم أي نسبة من قيمة الاتفاق.</b>
         </p>
 
         <div className="kh-card p-3 mt-5 flex flex-wrap gap-2 items-center">

@@ -26,14 +26,14 @@ export default function AdminConversations() {
   return (
     <AppShell role="admin">
       <PageHeader title="Conversations — المحادثات" subtitle="المراسلات بين المنشآت والعمال وأعداد الرسائل المحسوبة والمجانية." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
       <DataTable
         loading={!rows}
         rows={rows || []}
         searchable
         searchKeys={["org_name", "worker_name"]}
         columns={[
-          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#10243a]">{r.org_name}</span> },
+          { key: "org", header: "المنشأة", render: (r) => <span className="font-bold text-sm text-[#0e2035]">{r.org_name}</span> },
           { key: "worker", header: "العامل", render: (r) => <span className="text-sm text-slate-600">{r.worker_name}</span> },
           { key: "subject", header: "الموضوع", render: (r) => <span className="text-xs text-slate-500 max-w-48 block truncate">{r.subject || "—"}</span> },
           { key: "msgs", header: "رسائل", render: (r) => <span dir="ltr" className="text-sm">{r.messages_count} ({r.charged_messages} محسوبة)</span> },

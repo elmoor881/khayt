@@ -71,7 +71,7 @@ export default function WorkerProfilePage() {
 
       <form onSubmit={save} className="grid gap-5">
         <div className="kh-card p-5 grid gap-4">
-          <h2 className="font-bold text-[#10243a]">البيانات الأساسية</h2>
+          <h2 className="font-bold text-[#0e2035]">البيانات الأساسية</h2>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="kh-label">الاسم الكامل</label>
@@ -110,7 +110,7 @@ export default function WorkerProfilePage() {
         </div>
 
         <div className="kh-card p-5 grid gap-4">
-          <h2 className="font-bold text-[#10243a]">الأجر والتوفر</h2>
+          <h2 className="font-bold text-[#0e2035]">الأجر والتوفر</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <div>
               <label className="kh-label">الأجر المتوقع</label>
@@ -138,15 +138,15 @@ export default function WorkerProfilePage() {
             <label className="kh-label">المهارات (مفصولة بفاصلة)</label>
             <input className="kh-input" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="مثال: خياطة ماكينة, تشطيب, فحص جودة" />
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#10243a]">
-            <input type="checkbox" checked={!!p.accepting_offers} onChange={(e) => setP({ ...p, accepting_offers: e.target.checked })} className="w-4 h-4 accent-[#16a6a0]" />
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035]">
+            <input type="checkbox" checked={!!p.accepting_offers} onChange={(e) => setP({ ...p, accepting_offers: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             أستقبل عروض العمل والرسائل من أصحاب العمل
           </label>
         </div>
 
         <div className="kh-card p-5">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-[#10243a]">تقييمك الحالي</h2>
+            <h2 className="font-bold text-[#0e2035]">تقييمك الحالي</h2>
             <RatingStars value={p.rating_avg} count={p.rating_count} />
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">تقييماتك تُبنى فقط من تعاملات موثقة مكتملة عبر المنصة — لا تقييمات مجهولة.</p>

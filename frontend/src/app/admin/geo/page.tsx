@@ -50,22 +50,22 @@ export default function AdminGeo() {
   return (
     <AppShell role="admin">
       <PageHeader title="Geographic Management — الجغرافيا" subtitle="المحافظات والمدن — بنية الفلاتر الجغرافية للبحث والوظائف والطلبيات." />
-      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0f7f7a] bg-[#f0fbfa]">{msg}</div>}
+      {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       <div className="grid lg:grid-cols-[360px_1fr] gap-5">
         <div>
           <div className="kh-card p-4">
-            <h2 className="font-bold text-[#10243a] mb-3">المحافظات ({data.governorates.length})</h2>
+            <h2 className="font-bold text-[#0e2035] mb-3">المحافظات ({data.governorates.length})</h2>
             <div className="max-h-72 overflow-y-auto grid gap-1">
               {data.governorates.map((g: any) => (
                 <button key={g.id} onClick={() => setSelectedGov(selectedGov === g.id ? null : g.id)}
-                  className={`flex items-center justify-between text-sm p-2 rounded-lg transition ${selectedGov === g.id ? "bg-[#f0fbfa] text-[#0f7f7a] font-bold" : "hover:bg-slate-50 text-slate-700"}`}>
+                  className={`flex items-center justify-between text-sm p-2 rounded-lg transition ${selectedGov === g.id ? "bg-[#14a39d]/10 text-[#0d7d78] font-bold" : "hover:bg-white/55 text-slate-700"}`}>
                   <span>{g.name_ar}</span>
                   <Badge tone="slate"><span dir="ltr">{g.cities_count} مدينة</span></Badge>
                 </button>
               ))}
             </div>
-            <div className="grid gap-2 mt-4 pt-4 border-t border-slate-100">
+            <div className="grid gap-2 mt-4 pt-4 border-t border-[#0e2035]/6">
               <div className="text-xs font-bold text-slate-500">إضافة محافظة</div>
               <div className="grid grid-cols-2 gap-2">
                 <input className="kh-input text-sm" placeholder="الاسم بالعربية" value={govForm.name_ar} onChange={(e) => setGovForm({ ...govForm, name_ar: e.target.value })} />
@@ -90,14 +90,14 @@ export default function AdminGeo() {
 
         <div className="kh-card p-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-[#10243a]">
+            <h2 className="font-bold text-[#0e2035]">
               {selectedGov ? `مدن ${data.governorates.find((g: any) => g.id === selectedGov)?.name_ar}` : "كل المدن"} ({cities.length})
             </h2>
             {selectedGov && <button className="kh-btn kh-btn-outline text-xs" onClick={() => setSelectedGov(null)}>عرض الكل</button>}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-[60vh] overflow-y-auto">
             {cities.map((c: any) => (
-              <div key={c.id} className="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2 text-sm">
+              <div key={c.id} className="flex items-center justify-between bg-white/55 rounded-lg px-3 py-2 text-sm">
                 <span className="text-slate-700">{c.name_ar}</span>
                 <button onClick={() => delCity(c.id, c.name_ar)} className="text-slate-300 hover:text-[#dc4545]" aria-label={`حذف ${c.name_ar}`}>×</button>
               </div>
