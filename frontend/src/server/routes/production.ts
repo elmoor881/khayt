@@ -97,7 +97,7 @@ export const productionRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       const o = one<any>(
         `SELECT po.*, o.name AS org_name, o.verification_status AS org_verification, o.profile_level AS org_level,
-                g.name_ar AS governorate, o.city
+                g.name_ar AS governorate, o.city, po.delivery_location
          FROM production_orders po
          JOIN organizations o ON o.id = po.organization_id
          LEFT JOIN governorates g ON g.id = o.governorate_id
@@ -506,11 +506,11 @@ export const productionRoutes: RouteDef[] = [
       const oc = requireOrgMember(ctx);
       const rows = all<any>(
         `SELECT b.*, po.product_type, po.quantity, po.deadline, po.status AS order_status, po.target_price,
-                o.name AS factory_name, o.verification_status AS factory_verification, g.name_ar AS governorate, po.city
+                o.name AS factory_name, o.verification_status AS factory_verification, g.name_ar AS governorate, o.city
          FROM production_bids b
          JOIN production_orders po ON po.id = b.order_id
          JOIN organizations o ON o.id = po.organization_id
-         LEFT JOIN governorates g ON g.id = po.governorate_id
+         LEFT JOIN governorates g ON g.id = o.governorate_id
          WHERE b.bidder_organization_id = ?
          ORDER BY b.created_at DESC`,
         oc.org.id
