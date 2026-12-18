@@ -1,0 +1,45 @@
+# KHAYT (خيط) — إعداد النشر على Render
+# الوحدتان: خادم Rust + قاعدة PostgreSQL دائمة مستقلة (البداية وفق القسم الخامس عشر — بلا خدمات زائدة)
+# ملاحظة: الواجهة Next.js تنشر هنا كخدمة ثانية عند الرغبة، أو على أي مزول مناسب للثابت/الواجهات.
+
+databases:
+  - name: khayt-db
+    databaseName: khayt
+    user: khayt
+    plan: starter
+
+services:
+  - type: web
+    name: khayt-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: khayt-db
+          property: connectionString
+      - key: BIND_ADDR
+        value: 0.0.0.0:3000
+      - key: RUST_LOG
+        value: info
+      - key: ADMIN_EMAIL
+        sync: false # أدخل بريد مديرك عند النشر
+      - key: ADMIN_PASSWORD
+        generateValue: true # كلمة مرور أولية تُعرض مرة واحدة — غيّرها بعد أول دخول
+      # - key: KHAYT_PAY_WEBHOOK_SECRET # عند تفعيل مزود الدفع
+      #   sync: false
+
+  # الواجهة الأمامية (Next.js standalone) — تُفعَّل عند الرغبة، وتتجه لخادم Rust عبر NEXT_PUBLIC_API_URL
+  # - type: web
+  #   name: khayt-frontend
+  #   runtime: docker
+  #   dockerfilePath: ./frontend/Dockerfile
+  #   dockerContext: ./frontend
+  #   plan: starter
+  #   envVars:
+  #     - key: NEXT_PUBLIC_API_URL
+  #       value: https://khayt-backend.onrender.com/api/v1

@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/* ====== هوية KHAYT البصرية — Industrial Premium Technology ====== */
+@theme {
+  --color-navy: #10243a;          /* اللون الأساسي */
+  --color-navy-800: #1b3a5c;
+  --color-navy-600: #234f78;
+  --color-teal: #16a6a0;          /* التفاعل والعناصر المهمة */
+  --color-teal-600: #0f7f7a;
+  --color-teal-100: #d9f4f3;
+  --color-soft: #f8fafc;          /* الخلفيات */
+  --color-slate: #64748b;         /* النصوص الثانوية */
+  --color-success: #16a36a;
+  --color-warning: #e9a23b;
+  --color-danger: #dc4545;
+  --font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", system-ui, sans-serif;
+}
+
+:root {
+  --khayt-gradient: linear-gradient(135deg, #10243a 0%, #1b3a5c 60%, #16a6a0 100%);
+}
+
+html {
+  direction: rtl;
+}
+
+body {
+  background-color: var(--color-soft);
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ====== مكونات أساسية مشتركة ====== */
+.kh-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 36, 58, 0.06);
+}
+
+.kh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.kh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.kh-btn-primary {
+  background: var(--color-navy);
+  color: #ffffff;
+}
+.kh-btn-primary:hover:not(:disabled) {
+  background: var(--color-navy-800);
+}
+.kh-btn-teal {
+  background: var(--color-teal);
+  color: #ffffff;
+}
+.kh-btn-teal:hover:not(:disabled) {
+  background: var(--color-teal-600);
+}
+.kh-btn-outline {
+  background: #ffffff;
+  color: var(--color-navy);
+  border-color: #cbd5e1;
+}
+.kh-btn-outline:hover:not(:disabled) {
+  border-color: var(--color-navy);
+}
+.kh-btn-danger {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.kh-input {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background: #ffffff;
+  color: var(--color-navy);
+}
+.kh-input:focus {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 1px;
+  border-color: var(--color-teal);
+}
+
+.kh-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  margin-bottom: 0.25rem;
+}
+
+.kh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.125rem 0.625rem;
+}
+
+/* شريط تمرير أنيق */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* تركيز واضح لإمكانية الوصول */
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* حركات خفيفة */
+@keyframes kh-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kh-anim-in {
+  animation: kh-fade-in 0.25s ease-out;
+}
+
+@keyframes kh-pulse-dot {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+.kh-typing-dot {
+  animation: kh-pulse-dot 1.2s infinite;
+}

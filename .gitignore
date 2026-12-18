@@ -1,0 +1,11 @@
+# خلفية المستودع
+khayt-env/
+**/node_modules/
+**/.next/
+**/target/
+**/.data/
+**/*.log
+**/.env
+**/.env.local
+**/dist/
+.DS_Store

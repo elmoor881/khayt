@@ -1,0 +1,45 @@
+# بيئة تطوير محلية كاملة بثلاث حاويات: قاعدة البيانات + الخادم + الواجهة
+# الاستخدام: docker compose -f docker-compose.dev.yml up --build
+# ثم: واجهة على http://localhost:3001 وخادم على http://localhost:3000 (سيربط الواجهة به)
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: khayt
+      POSTGRES_PASSWORD: khayt
+      POSTGRES_DB: khayt
+    ports:
+      - "5432:5432"
+    volumes:
+      - khayt_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khayt"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://khayt:khayt@db:5432/khayt
+      BIND_ADDR: 0.0.0.0:3000
+      RUST_LOG: info
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+    depends_on:
+      - backend
+    ports:
+      - "3001:3000"
+
+volumes:
+  khayt_pgdata:

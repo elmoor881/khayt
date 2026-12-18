@@ -1,0 +1,83 @@
+// KHAYT — خيط | الخادم الرئيسي
+// Modular Monolith: كل وحدة في modules/ والوحدات المحاسبية مستقلة عن المراسلات (المواصفة 11).
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::Router;
+use sqlx::postgres::PgPoolOptions;
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::trace::TraceLayer;
+
+mod config;
+mod error;
+mod modules;
+mod routes;
+mod security;
+mod state;
+
+use state::AppState;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env().add_directive("khayt_backend=info".parse()?))
+        .init();
+
+    let config = config::Config::from_env()?;
+    tracing::info!("KHAYT backend starting — {}", config.bind_addr);
+
+    // قاعدة البيانات
+    let pool = PgPoolOptions::new()
+        .max_connections(config.db_max_connections)
+        .acquire_timeout(std::time::Duration::from_secs(10))
+        .connect(&config.database_url)
+        .await?;
+    tracing::info!("database connected");
+
+    // التهجيرات المرقّمة (قابلة للتراجع المنضبط — القسم العاشر)
+    sqlx::migrate!("./migrations").run(&pool).await?;
+    tracing::info!("migrations applied");
+
+    // البيانات الأولية الجوهرية (باقات + محافظ + إدارة) — مرة واحدة
+    modules::administration::seed_core(&pool).await?;
+
+    let state = Arc::new(AppState { db: pool, config: config.clone() });
+
+    let app: Router = routes::v1_router(state.clone())
+        .layer(TraceLayer::new_for_http())
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers(Any),
+        )
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
+    tracing::info!("listening on http://{}", config.bind_addr);
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c().await.expect("failed to install Ctrl+C handler");
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    tracing::info!("shutdown signal received");
+}
