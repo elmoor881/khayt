@@ -1,0 +1,6 @@
+# KHAYT — خيط
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /auth/
