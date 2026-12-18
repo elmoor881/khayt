@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
 use crate::security::{
     assert_csrf, create_session, destroy_session, hash_password, parse_cookie, rate_limit,
-    require_org_member, require_user, resolve_user, set_cookie_header, switch_session_org,
+    require_org_member, require_user, resolve_user, cookie_header, set_cookie_header,
+    switch_session_org,
     verify_password, SESSION_COOKIE, CSRF_COOKIE,
 };
 use crate::state::SharedState;
@@ -44,7 +45,7 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
         return Err(AppError::Unprocessable("الاسم مطلوب (3 أحرف على الأقل).".into()));
     }
     if !["WORKER", "EMPLOYER", "SERVICE_PROVIDER"].contains(&user_type) {
-        return Err(AppError::Unprocessable("نوع الحساق يجب أن يكون WORKER أو EMPLOYER أو SERVICE_PROVIDER.".into()));
+        return Err(AppError::Unprocessable("نوع الحساب يجب أن يكون WORKER أو EMPLOYER أو SERVICE_PROVIDER.".into()));
     }
     if password.len() < 8 {
         return Err(AppError::Unprocessable("كلمة المرور يجب أن تكون 8 أحرف على الأقل.".into()));
@@ -87,7 +88,7 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
         "csrf_token": session.csrf,
     }))).into_response();
     res.headers_mut().append("set-cookie", set_cookie_header(SESSION_COOKIE, &session.token, 14).parse().unwrap());
-    res.headers_mut().append("set-cookie", set_cookie_header(CSRF_COOKIE, &session.csrf, 14).parse().unwrap());
+    res.headers_mut().append("set-cookie", cookie_header(CSRF_COOKIE, &session.csrf, 14, false).parse().unwrap());
     let _ = json_from_headers_bad; // توازن الاستيراد
     Ok(res)
 }
@@ -123,7 +124,7 @@ async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body):
         "csrf_token": session.csrf,
     }))).into_response();
     res.headers_mut().append("set-cookie", set_cookie_header(SESSION_COOKIE, &session.token, 14).parse().unwrap());
-    res.headers_mut().append("set-cookie", set_cookie_header(CSRF_COOKIE, &session.csrf, 14).parse().unwrap());
+    res.headers_mut().append("set-cookie", cookie_header(CSRF_COOKIE, &session.csrf, 14, false).parse().unwrap());
     Ok(res)
 }
 

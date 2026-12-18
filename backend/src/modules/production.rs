@@ -40,7 +40,7 @@ async fn list_public(State(state): State<SharedState>) -> AppResult<JsonRes<Valu
 async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/production-orders", &headers)?;
     let (_u, ctx) = org_context(&state, &headers).await?;
-    if !["FACTORY", "BRAND"].contains(&ctx.org_type) {
+    if !["FACTORY", "BRAND"].contains(&ctx.org_type.as_str()) {
         return Err(AppError::Forbidden("نشر الطلبيات متاح للمصانع والعلامات.".into()));
     }
     assert_plan_limit(&state.db, ctx.org_id, "production_orders").await?;
@@ -129,7 +129,7 @@ async fn submit_bid(State(state): State<SharedState>, headers: HeaderMap, Path(i
     let order: Option<(String,)> = sqlx::query_as("SELECT status::text FROM production_orders WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let status = order.map(|r| r.0).ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
-    if !["RECEIVING_OFFERS", "PUBLISHED"].contains(&status) {
+    if !["RECEIVING_OFFERS", "PUBLISHED"].contains(&status.as_str()) {
         return Err(AppError::Forbidden("الطلبية ليست في مرحلة استقبال العروض.".into()));
     }
     let unit_price = body.get("unit_price").and_then(|v| v.as_f64());

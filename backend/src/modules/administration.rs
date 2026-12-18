@@ -423,11 +423,11 @@ async fn broadcast(State(state): State<SharedState>, headers: HeaderMap, Json(bo
         "EMPLOYERS" => sqlx::query_as("SELECT id FROM users WHERE user_type IN ('EMPLOYER','SERVICE_PROVIDER') AND status = 'ACTIVE'").fetch_all(&state.db).await?,
         _ => sqlx::query_as("SELECT id FROM users WHERE status = 'ACTIVE'").fetch_all(&state.db).await?,
     };
-    for (uid,) in users {
+    for (uid,) in &users {
         let _ = sqlx::query(
             "INSERT INTO notifications (id, user_id, type, title, body, created_at)
              VALUES ($1, $2, 'ADMIN_BROADCAST', $3, $4, now())",
-        ).bind(uuid::Uuid::new_v4()).bind(uid).bind(title).bind(text).execute(&state.db).await;
+        ).bind(uuid::Uuid::new_v4()).bind(*uid).bind(title).bind(text).execute(&state.db).await;
     }
     Ok(JsonRes(json!({ "sent": users.len() })))
 }

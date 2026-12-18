@@ -41,7 +41,7 @@ async fn list_public(State(state): State<SharedState>) -> AppResult<JsonRes<Valu
 async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/jobs", &headers)?;
     let (user, ctx) = org_context(&state, &headers).await?;
-    if !["OWNER", "ADMIN", "MANAGER"].contains(&ctx.role) {
+    if !["OWNER", "ADMIN", "MANAGER"].contains(&ctx.role.as_str()) {
         return Err(AppError::Forbidden("نشر الوظائف يتطلب صلاحية إدارية.".into()));
     }
     assert_plan_limit(&state.db, ctx.org_id, "active_jobs").await?;

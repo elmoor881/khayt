@@ -9,3 +9,4 @@ khayt-env/
 **/.env.local
 **/dist/
 .DS_Store
+**/tsconfig.tsbuildinfo

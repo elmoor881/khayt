@@ -1,5 +1,5 @@
 // وحدة التقييمات (4.6) — مسموحة فقط بعد تعامل موثق ومكتمل
-use axum::extract::{State, Json};
+use axum::extract::{Path, State, Json};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -95,7 +95,7 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     let job_row: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT organization_id, status FROM jobs WHERE id = $1")
         .bind(job).fetch_optional(&state.db).await?;
     let (org_id, status) = job_row.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
-    if !["ACCEPTED", "CLOSED"].contains(&status) {
+    if status != "ACCEPTED" && status != "CLOSED" {
         return Err(AppError::Forbidden("تقييم العامل متاح بعد قبول موثق.".into()));
     }
     let my_orgs: Vec<(uuid::Uuid,)> = sqlx::query_as(

@@ -132,7 +132,7 @@ async fn add_member(State(state): State<SharedState>, headers: HeaderMap, Path(i
     guard(&axum::http::Method::POST, &format!("/api/v1/organizations/{id}/members"), &headers)?;
     let user = require_user(&state.db, &headers).await?;
     let (_u, ctx) = org_context(&state, &headers).await?;
-    if ctx.org_id != id || !["OWNER", "ADMIN"].contains(&ctx.role) {
+    if ctx.org_id != id || !["OWNER", "ADMIN"].contains(&ctx.role.as_str()) {
         return Err(AppError::Forbidden("إضافة الأعضاء تتطلب صلاحية مالك أو مدير.".into()));
     }
     // حد أعضاء الباقة (5.2)

@@ -36,7 +36,7 @@ pub async fn list_plans(State(state): State<SharedState>) -> AppResult<JsonRes<V
 async fn subscribe(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/subscriptions", &headers)?;
     let (user, ctx) = org_context(&state, &headers).await?;
-    if !["OWNER", "ADMIN"].contains(&ctx.role) {
+    if !["OWNER", "ADMIN"].contains(&ctx.role.as_str()) {
         return Err(AppError::Forbidden("إدارة الاشتراك من صلاحيات مالك/مدير المنشأة.".into()));
     }
     let plan_id: uuid::Uuid = body.get("plan_id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok())
@@ -111,7 +111,7 @@ async fn renew(State(state): State<SharedState>, headers: HeaderMap) -> AppResul
 async fn purchase_pack(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/reserve-credit/purchases", &headers)?;
     let (user, ctx) = org_context(&state, &headers).await?;
-    if !["OWNER", "ADMIN"].contains(&ctx.role) {
+    if !["OWNER", "ADMIN"].contains(&ctx.role.as_str()) {
         return Err(AppError::Forbidden("شراء الرصيد من صلاحيات مالك/مدير المنشأة.".into()));
     }
     let pack_id: uuid::Uuid = body.get("pack_id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok())

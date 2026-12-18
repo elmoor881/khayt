@@ -56,7 +56,13 @@ pub fn parse_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 }
 
 pub fn set_cookie_header(name: &str, value: &str, max_age_days: i64) -> String {
-    format!("{name}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}", max_age_days * 86400)
+    cookie_header(name, value, max_age_days, true)
+}
+
+/// كوكي بخيارات: الجلسة HttpOnly، وتوكن CSRF قابل للقراءة من المتصفح (double-submit — 13)
+pub fn cookie_header(name: &str, value: &str, max_age_days: i64, http_only: bool) -> String {
+    let hp = if http_only { "HttpOnly; " } else { "" };
+    format!("{name}={value}; Path=/; {hp}SameSite=Lax; Max-Age={}", max_age_days * 86400)
 }
 
 // ====== الجلسات ======

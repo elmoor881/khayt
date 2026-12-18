@@ -26,7 +26,7 @@ async fn webhook_provider(State(_state): State<SharedState>, headers: HeaderMap,
     match secret {
         None => Ok(JsonRes(json!({ "error": {
             "code": "PROVIDER_NOT_CONFIGURED",
-            "message": "مزود الدفع غير مفعّل بعد — الدفع الحاري بتأكيد الإدارة.",
+            "message": "مزود الدفع غير مفعّل بعد — الدفع الحالي بتأكيد الإدارة.",
         }}))),
         Some(_) => {
             if signature.is_none() {
@@ -78,8 +78,10 @@ async fn confirm(State(state): State<SharedState>, headers: HeaderMap, Path(paym
     let mut effect = String::new();
     if action == "RESERVE_PACK" {
         // إضافة الرصيد الاحتياطي بعد التحقق من الدفع (6.6) — Idempotency على مستوى الفاتورة
+        let pack_id: uuid::Uuid = reference_id.as_deref().and_then(|r| r.parse().ok())
+            .ok_or_else(|| AppError::BadRequest("مرجع الفاتورة غير صالح.".into()))?;
         let pack: Option<(i32,)> = sqlx::query_as("SELECT units FROM reserve_packs WHERE id = $1")
-            .bind(reference_id).fetch_optional(&state.db).await?;
+            .bind(pack_id).fetch_optional(&state.db).await?;
         let units = pack.map(|r| r.0).ok_or_else(|| AppError::NotFound("الحزمة غير موجودة.".into()))?;
         credit_engine::grant_reserve(
             &state.db, org_id, units, "PURCHASE", "INVOICE", Some(&invoice_id.to_string()),
@@ -89,15 +91,17 @@ async fn confirm(State(state): State<SharedState>, headers: HeaderMap, Path(paym
         effect = format!("أُضيف {units} رسالة احتياطية.");
     } else if action == "PLAN_CHANGE" {
         // تفعيل الباقة بعد الدفع — لا تفعيل قبل الدفع (6.6)
-        let plan_id: uuid::Uuid = reference_id.and_then(|r| r.parse().ok())
+        let plan_id: uuid::Uuid = reference_id.as_deref().and_then(|r| r.parse().ok())
             .ok_or_else(|| AppError::BadRequest("مرجع الفاتورة غير صالح.".into()))?;
         credit_engine::change_plan(&state.db, org_id, plan_id, Some(admin.id)).await?;
         effect = "فُعّلت الباقة الجديدة.".into();
     } else if action == "RENEWAL" {
         // تجديد الدورة: استحقاق جديد بصفر استخدام — الاحتياطي محفوظ (5.11)
+        let sub_id: uuid::Uuid = reference_id.as_deref().and_then(|r| r.parse().ok())
+            .ok_or_else(|| AppError::BadRequest("مرجع الفاتورة غير صالح.".into()))?;
         let sub: Option<(uuid::Uuid, uuid::Uuid)> = sqlx::query_as(
             "SELECT organization_id, plan_id FROM subscriptions WHERE id = $1",
-        ).bind(reference_id).fetch_optional(&state.db).await?;
+        ).bind(sub_id).fetch_optional(&state.db).await?;
         if let Some((sub_org, plan_id)) = sub {
             let plan: Option<(i32, i32)> = sqlx::query_as(
                 "SELECT included_messages, unique_worker_limit FROM message_plans WHERE id = $1",
@@ -105,11 +109,11 @@ async fn confirm(State(state): State<SharedState>, headers: HeaderMap, Path(paym
             if let Some((included, limit)) = plan {
                 let mut tx = state.db.begin().await?;
                 sqlx::query("UPDATE subscriptions SET status = 'ACTIVE', current_period_start = now(), current_period_end = now() + interval '30 days', updated_at = now() WHERE id = $1")
-                    .bind(reference_id).execute(&mut *tx).await?;
+                    .bind(sub_id).execute(&mut *tx).await?;
                 sqlx::query(
                     "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
                      VALUES ($1, $2, $3, $4, 0, $5, now())",
-                ).bind(uuid::Uuid::new_v4()).bind(reference_id).bind(sub_org).bind(included).bind(limit)
+                ).bind(uuid::Uuid::new_v4()).bind(sub_id).bind(sub_org).bind(included).bind(limit)
                  .execute(&mut *tx).await?;
                 tx.commit().await?;
                 effect = "جُدّدت دورة الاشتراك.".into();

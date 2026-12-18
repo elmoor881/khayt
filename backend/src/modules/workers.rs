@@ -98,7 +98,7 @@ async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> App
         }
         if let Some(ref m) = machine { if let Some(ref mt) = r.machine_types { if mt.contains(m.as_str()) { score += g("machine"); } } }
         if r.availability.as_deref() == Some("AVAILABLE") { score += g("availability"); }
-        if verified_only { score += g("verified"); } else if r.verified { score += g("verified") / 2; }
+        if verified_only { score += g("verified"); } else if r.verified == Some(true) { score += g("verified") / 2; }
         if max_wage.is_some() && (r.expected_wage.is_none() || r.expected_wage.unwrap_or(0.0) <= max_wage.unwrap_or(f64::MAX)) { score += g("wage"); }
         score += (r.rating_avg.unwrap_or(0.0) * g("rating_factor") as f64) as i32;
         (r, score)

@@ -1,5 +1,5 @@
 // وحدة البحث العام — فلاتر حتمية (4.2) وتُستدعى أيضاً من مسارات عامة أخرى
-use axum::extract::Query;
+use axum::extract::{Query, State};
 use axum::routing::get;
 use axum::{Json as JsonRes, Router};
 use serde_json::{json, Value};
