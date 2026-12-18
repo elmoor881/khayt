@@ -4,7 +4,13 @@
 
 > **أمان أولاً**: التوكنات التي شاركتها سابقاً في المحادثة اعتُبرت مكشوفة ويجب إبطالها وتدويرها فوراً (GitHub: Personal access tokens → Revoke؛ Render: API Keys → Rotate). **لا تشارك أي توكن في أي محادثة مستقبلاً** — كل ما يلي ينفَّذ من واجهات Render نفسها دون مشاركة أسرار.
 
-## المتطلبات
+## النشر الحي الحالي (2026-12-18)
+
+- **الواجهة**: <https://khayt-frontend.onrender.com> — خدمة free (frankfurt) بالمحرك المدمج SQLite، تُبذر ببيانات العرض تلقائياً.
+- **المستودع**: <https://github.com/elmoor881/khayt> — النشر التلقائي مفعّل لكل push.
+- **خادم Rust + PostgreSQL** (render.yaml جاهز): التفعيل يتطلب إحدى: تحرير قاعدة free الوحيدة المتاحة في الحساب، أو إضافة وسيلة دفع ثم خطة مدفوعة، أو ربط Postgres خارجي (Neon/Supabase) عبر `DATABASE_URL`.
+
+## المتطلبات (لإعداد كامل جديد)
 
 - مستودع GitHub يحتوي هذا المشروع (رفع الكود: `git remote add origin <url>` ثم `git push`).
 - حساب Render.
