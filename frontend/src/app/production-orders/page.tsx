@@ -1,26 +1,23 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { ProductionOrderCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState } from "@/components/ui";
-import { api } from "@/lib/client";
+import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { usePagedList } from "@/lib/use-paged";
+
+const STATUSES = [
+  ["", "كل الطلبيات المعروضة"], ["RECEIVING_OFFERS", "استقبال عروض"], ["REVIEWING_OFFERS", "مراجعة عروض"],
+  ["AWARDED", "مرسّاة"], ["IN_PRODUCTION", "تحت التنفيذ"], ["COMPLETED", "مكتملة"],
+];
 
 export default function ProductionOrdersPage() {
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
-  const STATUSES = [
-    ["", "كل الطلبيات المعروضة"], ["RECEIVING_OFFERS", "استقبال عروض"], ["REVIEWING_OFFERS", "مراجعة عروض"],
-    ["AWARDED", "مرسّاة"], ["IN_PRODUCTION", "تحت التنفيذ"], ["COMPLETED", "مكتملة"],
-  ];
-
-  const load = () => {
-    setError("");
-    const p = status ? `status=${status}` : "";
-    api.get(`/production-orders?${p}`).then(setData).catch((e: any) => setError(e.message));
-  };
-  useEffect(() => { load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = usePagedList<any>(
+    (page) => `/production-orders?${status ? `status=${status}&` : ""}page=${page}`,
+    (d) => d.orders,
+    [status],
+  );
 
   return (
     <PublicShell>
@@ -36,18 +33,18 @@ export default function ProductionOrdersPage() {
           </select>
         </div>
 
-        {error && <ErrorNote message={error} onRetry={load} />}
-        {!data && !error && <Spinner />}
-        {data && (
+        {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
+        {list.initial && <Spinner />}
+        {list.items.length > 0 && (
           <>
-            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(data.total)} طلبية</div>
-            {!data.orders.length ? <EmptyState title="لا طلبيات مطابقة" /> : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {data.orders.map((o: any) => <ProductionOrderCard key={o.id} order={o} />)}
-              </div>
-            )}
+            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} طلبية</div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {list.items.map((o: any) => <ProductionOrderCard key={o.id} order={o} />)}
+            </div>
+            <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>
         )}
+        {list.items.length === 0 && !list.initial && !list.error && <EmptyState title="لا طلبيات مطابقة" />}
       </div>
     </PublicShell>
   );

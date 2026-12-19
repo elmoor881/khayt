@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { JobCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState } from "@/components/ui";
+import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
 import { api } from "@/lib/client";
+import { usePagedList } from "@/lib/use-paged";
 
 const EMPLOYMENT_TYPES = [
   ["", "كل الأنواع"], ["FULL_TIME", "دوام كامل"], ["PART_TIME", "دوام جزئي"],
@@ -11,8 +12,6 @@ const EMPLOYMENT_TYPES = [
 ];
 
 export default function JobsPage() {
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [gov, setGov] = useState("");
   const [etype, setEtype] = useState("");
@@ -22,16 +21,18 @@ export default function JobsPage() {
     api.get("/governorates").then((d: any) => setGovs(d.governorates)).catch(() => {});
   }, []);
 
-  const load = (page = 1) => {
-    setError("");
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (gov) params.set("governorate", gov);
-    if (etype) params.set("employment_type", etype);
-    params.set("page", String(page));
-    api.get(`/jobs?${params}`).then(setData).catch((e: any) => setError(e.message));
-  };
-  useEffect(() => { load(1); }, [gov, etype]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = usePagedList<any>(
+    (page) => {
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (gov) params.set("governorate", gov);
+      if (etype) params.set("employment_type", etype);
+      params.set("page", String(page));
+      return `/jobs?${params}`;
+    },
+    (d) => d.jobs,
+    [gov, etype], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   return (
     <PublicShell>
@@ -41,7 +42,7 @@ export default function JobsPage() {
 
         <div className="kh-card p-3 mt-5 grid gap-2 md:grid-cols-4">
           <input className="kh-input" placeholder="ابحث: مسمى أو مهارة..." value={q} onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load(1)} aria-label="بحث" />
+            onKeyDown={(e) => e.key === "Enter" && list.search()} aria-label="بحث" />
           <select className="kh-input" value={gov} onChange={(e) => setGov(e.target.value)} aria-label="المحافظة">
             <option value="">كل المحافظات</option>
             {govs.map((g: any) => <option key={g.id} value={g.id}>{g.name_ar}</option>)}
@@ -49,27 +50,22 @@ export default function JobsPage() {
           <select className="kh-input" value={etype} onChange={(e) => setEtype(e.target.value)} aria-label="نوع الدوام">
             {EMPLOYMENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <button className="kh-btn kh-btn-teal" onClick={() => load(1)}>بحث</button>
+          <button className="kh-btn kh-btn-teal" onClick={() => list.search()}>بحث</button>
         </div>
 
-        {error && <ErrorNote message={error} onRetry={() => load(1)} />}
-        {!data && !error && <Spinner />}
-        {data && (
+        {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
+        {list.initial && <Spinner />}
+        {list.items.length > 0 && (
           <>
-            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(data.total)} وظيفة</div>
-            {!data.jobs.length ? (
-              <EmptyState title="لا وظائف مطابقة حالياً" hint="جرّب توسيع الفلاتر أو عد لاحقاً — إعلانات جديدة تُنشر يومياً." />
-            ) : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {data.jobs.map((j: any) => <JobCard key={j.id} job={j} />)}
-              </div>
-            )}
-            {data.total > data.jobs.length && (
-              <div className="text-center mt-6">
-                <button className="kh-btn kh-btn-outline" onClick={() => load(data.page + 1)}>تحميل المزيد</button>
-              </div>
-            )}
+            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} وظيفة</div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {list.items.map((j: any) => <JobCard key={j.id} job={j} />)}
+            </div>
+            <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>
+        )}
+        {list.items.length === 0 && !list.initial && !list.error && (
+          <EmptyState title="لا وظائف مطابقة حالياً" hint="جرّب توسيع الفلاتر أو عد لاحقاً — إعلانات جديدة تُنشر يومياً." />
         )}
       </div>
     </PublicShell>

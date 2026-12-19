@@ -70,6 +70,25 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
+export function LoadMore({ shown, total, busy, onClick }: { shown: number; total: number; busy?: boolean; onClick: () => void }) {
+  if (busy) {
+    return (
+      <div className="text-center mt-6">
+        <button className="kh-btn kh-btn-outline" disabled>جارٍ التحميل…</button>
+      </div>
+    );
+  }
+  if (shown >= total || total === 0) return null;
+  const arNum = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
+  return (
+    <div className="text-center mt-6">
+      <button className="kh-btn kh-btn-outline" onClick={onClick}>
+        تحميل المزيد — {arNum(shown)} من {arNum(total)}
+      </button>
+    </div>
+  );
+}
+
 export function Spinner({ label = "جارٍ التحميل..." }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-slate-500" role="status" aria-live="polite">

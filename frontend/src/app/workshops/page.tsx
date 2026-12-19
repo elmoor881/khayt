@@ -2,12 +2,11 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { WorkshopCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState } from "@/components/ui";
+import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
 import { api } from "@/lib/client";
+import { usePagedList } from "@/lib/use-paged";
 
 export default function WorkshopsPage() {
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState("");
   const [govs, setGovs] = useState<any[]>([]);
   const [f, setF] = useState({ governorate: "", specialty: "", min_capacity: "", accepting: false });
 
@@ -15,16 +14,19 @@ export default function WorkshopsPage() {
     api.get("/governorates").then((d: any) => setGovs(d.governorates)).catch(() => {});
   }, []);
 
-  const load = () => {
-    setError("");
-    const p = new URLSearchParams();
-    Object.entries(f).forEach(([k, v]) => {
-      if (v === "" || v === false) return;
-      p.set(k, k === "accepting" ? "1" : String(v));
-    });
-    api.get(`/workshops/search?${p}`).then(setData).catch((e: any) => setError(e.message));
-  };
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = usePagedList<any>(
+    (page) => {
+      const p = new URLSearchParams();
+      Object.entries(f).forEach(([k, v]) => {
+        if (v === "" || v === false) return;
+        p.set(k, k === "accepting" ? "1" : String(v));
+      });
+      p.set("page", String(page));
+      return `/workshops/search?${p}`;
+    },
+    (d) => d.workshops,
+    [], // البحث بزر «بحث» — لا تلقائياً عند كل ضغطة
+  );
 
   return (
     <PublicShell>
@@ -52,22 +54,22 @@ export default function WorkshopsPage() {
             <input type="checkbox" checked={f.accepting} onChange={(e) => setF({ ...f, accepting: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             تستقبل طلبيات فقط
           </label>
-          <button className="kh-btn kh-btn-teal" onClick={load}>بحث</button>
+          <button className="kh-btn kh-btn-teal" onClick={() => list.search()}>بحث</button>
         </div>
 
-        {error && <ErrorNote message={error} onRetry={load} />}
-        {!data && !error && <Spinner />}
-        {data && (
+        {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
+        {list.initial && <Spinner />}
+        {list.items.length > 0 && (
           <>
-            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(data.total)} ورشة</div>
-            {!data.workshops.length ? (
-              <EmptyState title="لا ورش مطابقة" hint="خفف الفلاتر أو وسّع نطاق البحث الجغرافي." />
-            ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {data.workshops.map((w: any) => <WorkshopCard key={w.id} w={w} />)}
-              </div>
-            )}
+            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} ورشة</div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {list.items.map((w: any) => <WorkshopCard key={w.id} w={w} />)}
+            </div>
+            <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>
+        )}
+        {list.items.length === 0 && !list.initial && !list.error && (
+          <EmptyState title="لا ورش مطابقة" hint="خفف الفلاتر أو وسّع نطاق البحث الجغرافي." />
         )}
       </div>
     </PublicShell>

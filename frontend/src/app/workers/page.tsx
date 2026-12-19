@@ -2,12 +2,11 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { WorkerCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState } from "@/components/ui";
+import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
 import { api } from "@/lib/client";
+import { usePagedList } from "@/lib/use-paged";
 
 export default function WorkersPage() {
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState("");
   const [govs, setGovs] = useState<any[]>([]);
   const [specs, setSpecs] = useState<any[]>([]);
   const [f, setF] = useState({ q: "", governorate: "", specialty: "", skills: "", min_experience: "", max_wage: "", availability: "", verified: false, min_rating: "" });
@@ -17,16 +16,19 @@ export default function WorkersPage() {
     api.get("/specialties").then((d: any) => setSpecs(d.specialties)).catch(() => {});
   }, []);
 
-  const load = () => {
-    setError("");
-    const p = new URLSearchParams();
-    Object.entries(f).forEach(([k, v]) => {
-      if (v === "" || v === false) return;
-      p.set(k, k === "verified" ? "1" : String(v));
-    });
-    api.get(`/workers/search?${p}`).then(setData).catch((e: any) => setError(e.message));
-  };
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = usePagedList<any>(
+    (page) => {
+      const p = new URLSearchParams();
+      Object.entries(f).forEach(([k, v]) => {
+        if (v === "" || v === false) return;
+        p.set(k, k === "verified" ? "1" : String(v));
+      });
+      p.set("page", String(page));
+      return `/workers/search?${p}`;
+    },
+    (d) => d.workers,
+    [], // البحث بزر «تطبيق الفلاتر» — لا تلقائياً عند كل ضغطة
+  );
 
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
@@ -92,24 +94,24 @@ export default function WorkersPage() {
               الموثّقون فقط
             </label>
           </div>
-          <button className="kh-btn kh-btn-teal mt-4" onClick={load}>تطبيق الفلاتر</button>
+          <button className="kh-btn kh-btn-teal mt-4" onClick={() => list.search()}>تطبيق الفلاتر</button>
         </details>
 
-        {error && <ErrorNote message={error} onRetry={load} />}
-        {!data && !error && <Spinner />}
-        {data && (
+        {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
+        {list.initial && <Spinner />}
+        {list.items.length > 0 && (
           <>
             <div className="flex items-center justify-between my-4">
-              <span className="text-sm text-slate-500">{new Intl.NumberFormat("ar-EG").format(data.total)} عامل · الترتيب: درجة المطابقة</span>
+              <span className="text-sm text-slate-500">{new Intl.NumberFormat("ar-EG").format(list.total)} عامل · الترتيب: درجة المطابقة</span>
             </div>
-            {!data.workers.length ? (
-              <EmptyState title="لا نتائج مطابقة" hint="خفف الفلاتر — مثلاً أزل قيد المحافظة أو التقييم." />
-            ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {data.workers.map((w: any) => <WorkerCard key={w.user_id} worker={w} score={w.score} />)}
-              </div>
-            )}
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {list.items.map((w: any) => <WorkerCard key={w.user_id} worker={w} score={w.score} />)}
+            </div>
+            <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>
+        )}
+        {list.items.length === 0 && !list.initial && !list.error && (
+          <EmptyState title="لا نتائج مطابقة" hint="خفف الفلاتر — مثلاً أزل قيد المحافظة أو التقييم." />
         )}
       </div>
     </PublicShell>

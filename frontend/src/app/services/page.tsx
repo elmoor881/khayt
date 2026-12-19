@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { ServiceCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState } from "@/components/ui";
-import { api } from "@/lib/client";
+import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { usePagedList } from "@/lib/use-paged";
 
 const TYPES = [
   ["", "كل الخدمات"], ["PATTERN", "باترون"], ["CUTTING", "قص"], ["EMBROIDERY", "تطريز"],
@@ -11,15 +11,13 @@ const TYPES = [
 ];
 
 export default function ServicesPage() {
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState("");
   const [type, setType] = useState("");
 
-  const load = () => {
-    setError("");
-    api.get(`/services${type ? `?type=${type}` : ""}`).then(setData).catch((e: any) => setError(e.message));
-  };
-  useEffect(() => { load(); }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = usePagedList<any>(
+    (page) => `/services?page=${page}${type ? `&type=${type}` : ""}`,
+    (d) => d.services,
+    [type],
+  );
 
   return (
     <PublicShell>
@@ -33,18 +31,18 @@ export default function ServicesPage() {
           </select>
         </div>
 
-        {error && <ErrorNote message={error} onRetry={load} />}
-        {!data && !error && <Spinner />}
-        {data && (
+        {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
+        {list.initial && <Spinner />}
+        {list.items.length > 0 && (
           <>
-            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(data.total)} خدمة</div>
-            {!data.services.length ? <EmptyState title="لا خدمات مطابقة" /> : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {data.services.map((s: any) => <ServiceCard key={s.id} s={s} />)}
-              </div>
-            )}
+            <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} خدمة</div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {list.items.map((s: any) => <ServiceCard key={s.id} s={s} />)}
+            </div>
+            <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>
         )}
+        {list.items.length === 0 && !list.initial && !list.error && <EmptyState title="لا خدمات مطابقة" />}
       </div>
     </PublicShell>
   );
