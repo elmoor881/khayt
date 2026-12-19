@@ -3,8 +3,7 @@
 
 CREATE TABLE users (
     id UUID PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    phone TEXT,
+    phone TEXT NOT NULL UNIQUE, -- موبايل مصري موحّد (مثل 01012345678)
     password_hash TEXT NOT NULL, -- Argon2id
     full_name TEXT NOT NULL,
     user_type TEXT NOT NULL CHECK (user_type IN ('WORKER', 'EMPLOYER', 'SERVICE_PROVIDER', 'ADMIN')),

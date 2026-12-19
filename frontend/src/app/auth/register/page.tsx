@@ -5,7 +5,7 @@ import { useState } from "react";
 import { PublicShell, KhaytLogo } from "@/components/shells";
 import { useSession } from "@/components/session";
 import { api } from "@/lib/client";
-import { PHONE_HINT } from "@/lib/phone";
+import { PHONE_HINT, normalizeEgyptPhone } from "@/lib/phone";
 
 const TYPES = [
   { value: "WORKER", title: "عامل / صنايعي", body: "ملف مهني، استقبال عروض العمل والتقديم على الوظائف والمراسلة مجاناً." },
@@ -23,8 +23,15 @@ export default function RegisterPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErr(""); setBusy(true);
-    api.post("/auth/register", { ...form, user_type: type })
+    setErr("");
+    // تحقق فوري في المتصفح من صيغة الهاتف قبل أي طلب شبكة
+    const normalized = normalizeEgyptPhone(form.phone);
+    if (!normalized) {
+      setErr("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678 (الصيغ الدولية مثل +201012345678 مقبولة).");
+      return;
+    }
+    setBusy(true);
+    api.post("/auth/register", { ...form, phone: normalized, user_type: type })
       .then(async () => {
         await refresh();
         router.push(type === "WORKER" ? "/worker/profile" : "/employer/dashboard");

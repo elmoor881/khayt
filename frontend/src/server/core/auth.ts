@@ -58,6 +58,28 @@ export function destroySession(ctx: Ctx): void {
   ctx.setCookie(`${CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`);
 }
 
+// إغلاق كل جلسات المستخدم عدا الجارية (بعد تغيير كلمة المرور مثلاً)
+export function revokeOtherSessions(userId: string, keepToken: string | undefined): void {
+  if (keepToken) run(`DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?`, userId, sha256(keepToken));
+  else run(`DELETE FROM user_sessions WHERE user_id = ?`, userId);
+}
+
+// إغلاق كل جلسات المستخدم بلا استثناء (إعادة تعيين كلمة المرور من الإدارة مثلاً)
+export function revokeAllSessions(userId: string): void {
+  run(`DELETE FROM user_sessions WHERE user_id = ?`, userId);
+}
+
+// كلمة مرور مؤقتة: أحرف/أرقام بلا رموز ملتبسة (0/O/1/I) — قابلة للقراءة هاتفياً
+export function randomBytesBase(len: number): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(len * 2);
+  let out = "";
+  for (let i = 0; out.length < len && i < bytes.length; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out.slice(0, len);
+}
+
 export function applySessionCookies(ctx: Ctx, s: { token: string; csrf: string }): void {
   ctx.setCookie(`${SESSION_COOKIE}=${s.token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_DAYS * 86400}`);
   ctx.setCookie(`${CSRF_COOKIE}=${s.csrf}; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_DAYS * 86400}`);

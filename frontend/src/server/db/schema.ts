@@ -38,6 +38,17 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   created_at TEXT NOT NULL
 );
 
+-- محاولات الدخول: أساس تحديد التخمين (قفل مؤقت بعد 5 محاولات فاشلة / 15 دقيقة)
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT NOT NULL,
+  ip TEXT NOT NULL DEFAULT '',
+  success INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_phone ON login_attempts(phone, created_at);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip, created_at);
+
 CREATE TABLE IF NOT EXISTS roles (
   id INTEGER PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,

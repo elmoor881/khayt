@@ -1,7 +1,7 @@
 // ====== لوحة الإدارة (القسم التاسع) — 21 قسماً ======
 import { Ctx, RouteDef, json, ok, errors, ApiError, optStr, optInt, optNum, optBool, pageParams } from "@/server/route-types";
 import { one, all, run, now, randomUUID } from "@/server/core/db";
-import { requireAdmin } from "@/server/core/auth";
+import { requireAdmin, hashPassword, revokeAllSessions, randomBytesBase } from "@/server/core/auth";
 import { grantReserve, deductReserveAdjustment, changePlan, renewSubscriptionInternal, getBalanceSnapshot } from "@/server/core/engine";
 import { notify, audit } from "@/server/core/lib";
 
@@ -75,6 +75,28 @@ export const adminRoutes: RouteDef[] = [
       run(`UPDATE users SET status = ?, updated_at = ? WHERE id = ?`, status, now(), ctx.params.id);
       audit(admin.id, null, "USER_STATUS_CHANGED", { entity_type: "user", entity_id: ctx.params.id, reason: optStr(ctx, "reason", 500) || `تغيير حالة إلى ${status}` });
       return ok({ status });
+    },
+  },
+  {
+    // استعادة كلمة المرور (نسيت كلمة المرور؟ — الهاتف فقط بلا بريد): الإدارة تولد كلمة مؤقتة تُعرض مرة واحدة
+    method: "POST",
+    pattern: "/admin/users/:id/reset-password",
+    handler: async (ctx: Ctx) => {
+      const admin = requireAdmin(ctx);
+      const u = one<any>(`SELECT id, phone, full_name, user_type FROM users WHERE id = ?`, ctx.params.id);
+      if (!u) throw errors.notFound("المستخدم غير موجود.");
+      if (u.user_type === "ADMIN") throw errors.forbidden("لا يمكن إعادة تعيين كلمة مرور حساب إدارة.");
+      // كلمة مؤقتة قوية وقابلة للنطق: Khayt-XXXX6
+      const code = randomBytesBase(6);
+      const tempPassword = `Khayt-${code}`;
+      const hash = await hashPassword(tempPassword);
+      run(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, hash, now(), u.id);
+      // قوة إعادة الدخول: كل جلساته تُغلق، وقفل التخمين على رقمه يُصفَّر (الهوية أثبتها المشرف)
+      revokeAllSessions(u.id);
+      run(`DELETE FROM login_attempts WHERE phone = ?`, u.phone);
+      notify(u.id, "SYSTEM", "كلمة مرور مؤقتة من الإدارة", "أعادت الإدارة تعيين كلمة مرورك — سيتواصل معك المشرف لتسليمها، ثم غيّرها فوراً من «الأمان».");
+      audit(admin.id, null, "USER_PASSWORD_RESET", { entity_type: "user", entity_id: u.id, reason: `إعادة تعيين كلمة مرور — ${u.full_name} (${u.phone})` });
+      return json({ temp_password: tempPassword, phone: u.phone, note: "تُعرض مرة واحدة — تواصل مع المستخدم عبر هاتفه ثم اطلب منه تغييرها فوراً من صفحة الأمان." });
     },
   },
 

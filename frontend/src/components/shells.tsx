@@ -395,6 +395,10 @@ export function AppShell({ role, children }: { role: "worker" | "employer" | "ad
                   <span className="hidden sm:inline-flex w-8 h-8 rounded-[11px] items-center justify-center text-white text-xs font-bold shadow-[0_4px_14px_rgba(20,163,157,0.35)]" style={{ background: "var(--khayt-gradient)" }}>
                     {user.full_name?.trim()?.[0] || "؟"}
                   </span>
+                  <Link href="/settings/security" aria-label="الأمان وكلمة المرور" title="الأمان وكلمة المرور"
+                    className="kh-icon-btn" >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>
+                  </Link>
                   <button
                     className="kh-btn kh-btn-outline !py-1.5 !px-3 !text-[0.72rem]"
                     onClick={async () => { await api.post("/auth/logout").catch(() => {}); router.push("/"); router.refresh(); }}

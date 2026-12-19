@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { PublicShell, KhaytLogo } from "@/components/shells";
 import { useSession } from "@/components/session";
 import { api } from "@/lib/client";
+import { normalizeEgyptPhone } from "@/lib/phone";
 import { Toast } from "@/components/ui";
 
 const DEMO_ACCOUNTS = [
@@ -35,8 +36,14 @@ function LoginForm() {
   const go = (e?: React.FormEvent) => {
     e?.preventDefault();
     setErr("");
+    // تحقق فوري في المتصفح من صيغة الهاتف قبل أي طلب شبكة
+    const normalized = normalizeEgyptPhone(phone);
+    if (!normalized) {
+      setErr("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678 (الصيغ الدولية مثل +201012345678 مقبولة).");
+      return;
+    }
     setBusy(true);
-    api.post("/auth/login", { phone, password })
+    api.post("/auth/login", { phone: normalized, password })
       .then(async (d: any) => {
         const next = params.get("next");
         const type = d.user.user_type;
@@ -73,6 +80,9 @@ function LoginForm() {
           </form>
           <div className="text-[0.82rem] text-center mt-4 text-slate-500">
             لا تملك حساباً؟ <Link href="/auth/register" className="text-[#0d7d78] font-bold">أنشئ حسابك</Link>
+          </div>
+          <div className="text-[0.75rem] text-center mt-2 text-slate-400">
+            <Link href="/auth/forgot-password" className="text-slate-500 hover:text-[#0d7d78] underline decoration-dotted underline-offset-4">نسيت كلمة المرور؟</Link>
           </div>
         </div>
 

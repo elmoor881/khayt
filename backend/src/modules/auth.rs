@@ -9,10 +9,9 @@ use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
 use crate::security::{
     assert_csrf, create_session, destroy_session, hash_password, parse_cookie, rate_limit,
-    normalize_egypt_phone,
+    normalize_egypt_phone, assert_login_allowed, record_login_outcome, sha256_hex,
     require_org_member, require_user, resolve_user, cookie_header, set_cookie_header,
-    switch_session_org,
-    verify_password, SESSION_COOKIE, CSRF_COOKIE,
+    switch_session_org, verify_password, SESSION_COOKIE, CSRF_COOKIE,
 };
 use crate::state::SharedState;
 
@@ -23,6 +22,7 @@ pub fn router() -> Router<SharedState> {
         .route("/auth/logout", post(logout))
         .route("/auth/me", axum::routing::get(me))
         .route("/auth/switch-org", post(switch_org))
+        .route("/auth/change-password", post(change_password))
 }
 
 fn json_from_headers_bad() -> AppError {
@@ -100,19 +100,27 @@ async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body):
     if password.is_empty() {
         return Err(AppError::BadRequest("رقم الهاتف وكلمة المرور مطلوبان.".into()));
     }
+    // حماية التخمين: تحقق الحدود قبل أي تنفيذ للتحقق (لا يكشف وجود الحساب)
+    let ip = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).unwrap_or("").split(',').next().unwrap_or("").trim().to_string();
+    assert_login_allowed(&state.db, &phone, &ip).await?;
     let row: Option<(uuid::Uuid, String, String, String, String)> = sqlx::query_as(
         "SELECT id, password_hash, full_name, user_type::text, status::text FROM users WHERE phone = $1",
     ).bind(&phone).fetch_optional(&state.db).await?;
     let (id, hash, full_name, user_type, status) = match row {
         Some(r) => r,
-        None => return Err(AppError::Unauthorized("بيانات الدخول غير صحيحة.".into())),
+        None => {
+            let _ = record_login_outcome(&state.db, &phone, &ip, false).await;
+            return Err(AppError::Unauthorized("بيانات الدخول غير صحيحة.".into()));
+        }
     };
     if status == "SUSPENDED" {
         return Err(crate::error::account_suspended());
     }
     if !verify_password(password, &hash) {
+        let _ = record_login_outcome(&state.db, &phone, &ip, false).await;
         return Err(AppError::Unauthorized("بيانات الدخول غير صحيحة.".into()));
     }
+    let _ = record_login_outcome(&state.db, &phone, &ip, true).await;
     let org: Option<(uuid::Uuid,)> = sqlx::query_as(
         "SELECT organization_id FROM organization_members WHERE user_id = $1 AND status = 'ACTIVE' ORDER BY created_at ASC LIMIT 1",
     ).bind(id).fetch_optional(&state.db).await?;
@@ -133,6 +141,41 @@ async fn logout(State(state): State<SharedState>, headers: HeaderMap) -> AppResu
     res.headers_mut().append("set-cookie", format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0").parse().unwrap());
     res.headers_mut().append("set-cookie", format!("{CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0").parse().unwrap());
     Ok(res)
+}
+
+// تغيير كلمة المرور للمستخدم المسجّل — يُبقي الجلسة الحالية ويغلق كل الجلسات الأخرى
+async fn change_password(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
+    let user = require_user(&state.db, &headers).await?;
+    guard(&axum::http::Method::POST, "/api/v1/auth/change-password", &headers)?;
+    let current = body.get("current_password").and_then(|v| v.as_str()).unwrap_or("");
+    let new_pass = body.get("new_password").and_then(|v| v.as_str()).unwrap_or("");
+    if new_pass.len() < 8 {
+        return Err(AppError::Unprocessable("كلمة المرور يجب أن تكون 8 أحرف على الأقل.".into()));
+    }
+    let row: Option<(String,)> = sqlx::query_as("SELECT password_hash FROM users WHERE id = $1")
+        .bind(user.id).fetch_optional(&state.db).await?;
+    let hash = row.map(|r| r.0).ok_or_else(|| AppError::NotFound("المستخدم غير موجود.".into()))?;
+    if !verify_password(current, &hash) {
+        return Err(AppError::Forbidden("كلمة المرور الحالية غير صحيحة.".into()));
+    }
+    if current == new_pass {
+        return Err(AppError::Unprocessable("كلمة المرور الجديدة مطابقة للحالية — اختر كلمة مرور مختلفة.".into()));
+    }
+    let new_hash = hash_password(new_pass)?;
+    sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
+        .bind(&new_hash).bind(user.id).execute(&state.db).await?;
+    // إغلاق كل جلساته عدا الجارية (توكنها في الكوكيز) — نفس سلوك طبقة المعاينة
+    if let Some(token) = parse_cookie(&headers, SESSION_COOKIE) {
+        sqlx::query("DELETE FROM user_sessions WHERE user_id = $1 AND token_hash != $2")
+            .bind(user.id).bind(sha256_hex(&token))
+            .execute(&state.db).await?;
+    }
+    sqlx::query(
+        "INSERT INTO notifications (id, user_id, type, title, body, created_at)
+         VALUES ($1, $2, 'SYSTEM', 'تم تغيير كلمة المرور', 'تم تحديث كلمة مرورك بنجاح — إن لم تقم بذلك بنفسك فتواصل مع الإدارة فوراً.', now())",
+    )
+    .bind(uuid::Uuid::new_v4()).bind(user.id).execute(&state.db).await?;
+    Ok(JsonRes(json!({ "changed": true })))
 }
 
 async fn me(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {

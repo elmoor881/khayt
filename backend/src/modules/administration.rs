@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
 use crate::modules::auth::guard;
 use crate::modules::credit_engine;
-use crate::security::{hash_password, require_user};
+use crate::security::{hash_password, require_user, random_temp_password};
 use crate::state::SharedState;
 
 pub fn router() -> Router<SharedState> {
@@ -17,6 +17,7 @@ pub fn router() -> Router<SharedState> {
         .route("/admin/stats", get(stats))
         .route("/admin/users", get(list_users))
         .route("/admin/users/{id}/status", put(user_status))
+        .route("/admin/users/{id}/reset-password", post(reset_user_password))
         .route("/admin/workers/{id}/verify", put(verify_worker))
         .route("/admin/organizations", get(list_orgs))
         .route("/admin/organizations/{id}/status", put(org_status))
@@ -182,6 +183,46 @@ async fn user_status(State(state): State<SharedState>, headers: HeaderMap, Path(
     }
     sqlx::query("UPDATE users SET status = $1, updated_at = now() WHERE id = $2").bind(status).bind(id).execute(&state.db).await?;
     Ok(JsonRes(json!({ "status": status })))
+}
+
+// استعادة كلمة المرور (نسيت كلمة المرور؟ — بلا بريد): كلمة مؤقتة تُعرض مرة واحدة وتُسلّم هاتفياً
+async fn reset_user_password(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
+    guard(&axum::http::Method::POST, "/api/v1/admin/users", &headers)?;
+    let _a = admin(&headers, &state.db).await?;
+    let row: Option<(String, String, String)> = sqlx::query_as(
+        "SELECT phone, full_name, user_type::text FROM users WHERE id = $1",
+    ).bind(id).fetch_optional(&state.db).await?;
+    let (phone, full_name, user_type) = row.ok_or_else(|| AppError::NotFound("المستخدم غير موجود.".into()))?;
+    if user_type == "ADMIN" {
+        return Err(AppError::Forbidden("لا يمكن إعادة تعيين كلمة مرور حساب إدارة.".into()));
+    }
+    let temp = random_temp_password();
+    let hash = hash_password(&temp)?;
+    sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
+        .bind(&hash).bind(id).execute(&state.db).await?;
+    // قوة إعادة الدخول: كل جلساته تُغلق، وقفل التخمين على رقمه يُصفّر (الهوية أثبتها المشرف)
+    sqlx::query("DELETE FROM user_sessions WHERE user_id = $1").bind(id).execute(&state.db).await?;
+    sqlx::query("DELETE FROM login_attempts WHERE phone = $1").bind(&phone).execute(&state.db).await?;
+    sqlx::query(
+        "INSERT INTO notifications (id, user_id, type, title, body, created_at)
+         VALUES ($1, $2, 'SYSTEM', 'كلمة مرور مؤقتة من الإدارة', 'أعادت الإدارة تعيين كلمة مرورك — سيتواصل معك المشرف لتسليمها، ثم غيّرها فوراً من «الأمان».', now())",
+    )
+    .bind(uuid::Uuid::new_v4()).bind(id).execute(&state.db).await?;
+    sqlx::query(
+        "INSERT INTO audit_logs (id, actor_user_id, organization_id, action, entity_type, entity_id, reason, created_at)
+         VALUES ($1, $2, NULL, 'USER_PASSWORD_RESET', 'user', $3, $4, now())",
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(_a.id)
+    .bind(id.to_string())
+    .bind(format!("إعادة تعيين كلمة مرور — {full_name} ({phone})"))
+    .execute(&state.db)
+    .await?;
+    Ok(JsonRes(json!({
+        "temp_password": temp,
+        "phone": phone,
+        "note": "تُعرض مرة واحدة — تواصل مع المستخدم عبر هاتفه ثم اطلب منه تغييرها فوراً من صفحة الأمان.",
+    })))
 }
 
 async fn verify_worker(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {

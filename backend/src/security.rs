@@ -44,6 +44,73 @@ pub fn sha256_hex(s: &str) -> String {
     hex::encode(Sha256::digest(s.as_bytes()))
 }
 
+// ====== تحديد محاولات الدخول (brute-force) — مثبت في قاعدة البيانات عبر إطار الوقت ======
+const PHONE_MAX_FAILURES: i64 = 5;
+const IP_MAX_FAILURES: i64 = 20;
+const LOGIN_WINDOW_MIN: i64 = 15; // نافذة الرصد
+
+/// يُستدعى قبل التحقق من كلمة المرور — 429 عند تجاوز الحد (للرقم أو للـIP)
+pub async fn assert_login_allowed(db: &PgPool, phone: &str, ip: &str) -> AppResult<()> {
+    let phone_fails: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM login_attempts WHERE phone = $1 AND success = false AND created_at > now() - ($2 || ' minutes')::interval",
+    )
+    .bind(phone)
+    .bind(LOGIN_WINDOW_MIN)
+    .fetch_one(db)
+    .await?;
+    if phone_fails.0 >= PHONE_MAX_FAILURES {
+        return Err(AppError::RateLimited(
+            "تم إيقاف الدخول مؤقتاً لهذا الرقم بعد محاولات فاشلة متكررة — انتظر 15 دقيقة ثم أعد المحاولة، أو استخدم «نسيت كلمة المرور؟».".into(),
+        ));
+    }
+    let ip_fails: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM login_attempts WHERE ip = $1 AND success = false AND created_at > now() - ($2 || ' minutes')::interval",
+    )
+    .bind(ip)
+    .bind(LOGIN_WINDOW_MIN)
+    .fetch_one(db)
+    .await?;
+    if ip_fails.0 >= IP_MAX_FAILURES {
+        return Err(AppError::RateLimited(
+            "تم إيقاف الدخول مؤقتاً من هذا الجهاز بعد محاولات فاشلة متكررة — انتظر قليلاً ثم أعد المحاولة.".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// يُسجَّل بعد التحقق: نجاح يُصفّر رصيد الفشل للرقم؛ فشل يُضاف
+pub async fn record_login_outcome(db: &PgPool, phone: &str, ip: &str, success: bool) -> AppResult<()> {
+    if success {
+        sqlx::query("DELETE FROM login_attempts WHERE phone = $1 AND success = false")
+            .bind(phone)
+            .execute(db)
+            .await?;
+        sqlx::query("INSERT INTO login_attempts (phone, ip, success) VALUES ($1, $2, true)")
+            .bind(phone).bind(ip)
+            .execute(db)
+            .await?;
+    } else {
+        sqlx::query("INSERT INTO login_attempts (phone, ip, success) VALUES ($1, $2, false)")
+            .bind(phone).bind(ip)
+            .execute(db)
+            .await?;
+    }
+    // تنظيف دوري: ما تجاوز ساعة يُحذف
+    sqlx::query("DELETE FROM login_attempts WHERE created_at < now() - interval '1 hour'")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// كلمة مرور مؤقتة قابلة للقراءة هاتفياً (بلا رموز ملتبسة 0/O/1/I): Khayt-XXXXXX
+pub fn random_temp_password() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut buf = [0u8; 6];
+    OsRng.fill_bytes(&mut buf);
+    let code: String = buf.iter().map(|b| ALPHABET[(*b as usize) % ALPHABET.len()] as char).collect();
+    format!("Khayt-{code}")
+}
+
 pub fn parse_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     let raw = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
     for pair in raw.split(';') {

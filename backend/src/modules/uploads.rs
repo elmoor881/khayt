@@ -190,8 +190,8 @@ async fn serve(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -> 
         StatusCode::OK,
         [
             (header::CONTENT_TYPE, mime),
-            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
-            (header::HeaderName::from_static("x-content-type-options"), "nosniff"),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable".to_string()),
+            (header::HeaderName::from_static("x-content-type-options"), "nosniff".to_string()),
         ],
         data,
     ).into_response()

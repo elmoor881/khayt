@@ -1,9 +1,14 @@
 // ====== المصادقة وحسابات المستخدمين — رقم الهاتف فقط ======
 import { Ctx, RouteDef, ok, created, json, errors, ApiError } from "@/server/route-types";
-import { hashPassword, verifyPassword, assertPasswordStrength, createSession, applySessionCookies, destroySession, resolveUser, requireUser, switchSessionOrg, listMemberships } from "@/server/core/auth";
+import { hashPassword, verifyPassword, assertPasswordStrength, createSession, applySessionCookies, destroySession, revokeOtherSessions, resolveUser, requireUser, switchSessionOrg, listMemberships } from "@/server/core/auth";
 import { one, run, all, now, randomUUID } from "@/server/core/db";
 import { notify } from "@/server/core/lib";
 import { normalizeEgyptPhone } from "@/lib/phone";
+import { assertLoginAllowed, recordLoginOutcome } from "@/server/core/login-guard";
+
+function clientIp(ctx: Ctx): string {
+  return (ctx.request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "local";
+}
 
 export const authRoutes: RouteDef[] = [
   {
@@ -51,11 +56,21 @@ export const authRoutes: RouteDef[] = [
       const phone = normalizeEgyptPhone(ctx.body?.phone);
       const password = String(ctx.body?.password || "");
       if (!phone || !password) throw errors.badRequest("رقم الهاتف وكلمة المرور مطلوبان.");
+      // حماية التخمين: تحقق الحدود قبل أي تنفيذ للتحقق (لا يكشف وجود الحساب)
+      const ip = clientIp(ctx);
+      assertLoginAllowed(phone, ip);
       const user = one<any>(`SELECT * FROM users WHERE phone = ?`, phone);
-      if (!user) throw new ApiError(401, "BAD_CREDENTIALS", "بيانات الدخول غير صحيحة.");
+      if (!user) {
+        recordLoginOutcome(phone, ip, false);
+        throw new ApiError(401, "BAD_CREDENTIALS", "بيانات الدخول غير صحيحة.");
+      }
       if (user.status === "SUSPENDED") throw errors.accountSuspended();
       const valid = await verifyPassword(password, user.password_hash);
-      if (!valid) throw new ApiError(401, "BAD_CREDENTIALS", "بيانات الدخول غير صحيحة.");
+      if (!valid) {
+        recordLoginOutcome(phone, ip, false);
+        throw new ApiError(401, "BAD_CREDENTIALS", "بيانات الدخول غير صحيحة.");
+      }
+      recordLoginOutcome(phone, ip, true);
       const firstOrg = one<any>(
         `SELECT organization_id FROM organization_members WHERE user_id = ? AND status = 'ACTIVE' ORDER BY created_at ASC LIMIT 1`,
         user.id
@@ -71,6 +86,29 @@ export const authRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       destroySession(ctx);
       return ok();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/auth/change-password",
+    handler: async (ctx: Ctx) => {
+      // تغيير كلمة المرور للمستخدم المسجّل — يُبقي الجلسة الحالية ويغلق كل الجلسات الأخرى
+      const user = requireUser(ctx);
+      const current = String(ctx.body?.current_password || "");
+      const next = assertPasswordStrength(ctx.body?.new_password);
+      const row = one<any>(`SELECT password_hash FROM users WHERE id = ?`, user.id);
+      if (!row || !(await verifyPassword(current, row.password_hash))) {
+        throw new ApiError(403, "WRONG_PASSWORD", "كلمة المرور الحالية غير صحيحة.");
+      }
+      if (current === next) {
+        throw new ApiError(422, "SAME_PASSWORD", "كلمة المرور الجديدة مطابقة للحالية — اختر كلمة مرور مختلفة.");
+      }
+      const hash = await hashPassword(next);
+      run(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, hash, now(), user.id);
+      // إغلاق كل جلساته الأخرى — الجلسة الحالية فقط تبقى (توكنها محفوظ في الكوكيز)
+      revokeOtherSessions(user.id, ctx.cookies["khayt_session"]);
+      notify(user.id, "SYSTEM", "تم تغيير كلمة المرور", "تم تحديث كلمة مرورك بنجاح — إن لم تقم بذلك بنفسك فتواصل مع الإدارة فوراً.");
+      return ok({ changed: true });
     },
   },
   {
