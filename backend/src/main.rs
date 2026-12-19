@@ -42,6 +42,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // البيانات الأولية الجوهرية (باقات + محافظ + إدارة) — مرة واحدة
     modules::administration::seed_core(&pool).await?;
 
+    // بذرة العرض الموسّعة — خلف SEED_DEMO=1 فقط (بيئات العرض/الحاوية المؤقتة)
+    if std::env::var("SEED_DEMO").map(|v| v == "1").unwrap_or(false) {
+        if let Err(e) = modules::demo_seed::run(&pool).await {
+            return Err(format!("demo seed failed: {e:?}").into());
+        }
+    }
+
     let state = Arc::new(AppState { db: pool, config: config.clone() });
 
     let app: Router = routes::v1_router(state)

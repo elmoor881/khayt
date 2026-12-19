@@ -69,14 +69,31 @@ async fn specialties(State(state): State<SharedState>) -> AppResult<JsonRes<Valu
     Ok(JsonRes(json!({ "specialties": specs })))
 }
 
-async fn services(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(uuid::Uuid, String, String, Option<f64>, Option<String>, Option<i32>)> = sqlx::query_as(
-        "SELECT s.id, s.service_type::text, s.title, s.price_from, s.unit, s.delivery_days
-         FROM services s JOIN organizations o ON o.id = s.organization_id
-         WHERE s.active = true AND o.status = 'ACTIVE' ORDER BY s.price_from ASC LIMIT 100",
-    ).fetch_all(&state.db).await?;
-    let services: Vec<Value> = rows.into_iter().map(|(id, t, title, price, unit, days)| json!({
-        "id": id, "service_type": t, "title": title, "price_from": price, "unit": unit, "delivery_days": days,
+async fn services(State(state): State<SharedState>, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 24, 100);
+    let stype = q.get("type").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let rows: Vec<crate::modules::completion::ServiceListRow> = sqlx::query_as(
+        "SELECT s.id, s.service_type::text, s.title, s.description, s.price_from, s.unit, s.delivery_days,
+                o.name AS org_name, o.verification_status::text AS verification, o.city, g.name_ar AS governorate
+         FROM services s
+         JOIN organizations o ON o.id = s.organization_id
+         LEFT JOIN governorates g ON g.id = o.governorate_id
+         WHERE s.active = true AND o.status = 'ACTIVE'
+           AND ($1::text IS NULL OR s.service_type::text = $1)
+         ORDER BY s.price_from ASC LIMIT $2 OFFSET $3",
+    )
+    .bind(stype.clone()).bind(limit).bind(offset)
+    .fetch_all(&state.db).await?;
+    let total: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM services s JOIN organizations o ON o.id = s.organization_id
+         WHERE s.active = true AND o.status = 'ACTIVE' AND ($1::text IS NULL OR s.service_type::text = $1)",
+    )
+    .bind(stype).fetch_one(&state.db).await?;
+    let services: Vec<Value> = rows.into_iter().map(|r| json!({
+        "id": r.id, "service_type": r.service_type, "title": r.title, "description": r.description,
+        "price_from": r.price_from, "unit": r.unit, "delivery_days": r.delivery_days,
+        "org_name": r.org_name, "verification_status": r.verification,
+        "city": r.city, "governorate": r.governorate,
     })).collect();
-    Ok(JsonRes(json!({ "services": services })))
+    Ok(JsonRes(json!({ "services": services, "page": page, "limit": limit, "total": total.0 })))
 }

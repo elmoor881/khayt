@@ -109,7 +109,12 @@ async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> App
     }).collect();
     scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.id.cmp(&b.0.id)));
 
-    let workers: Vec<Value> = scored.into_iter().map(|(r, score)| json!({
+    // تصفيح بالإلحاق — الصفحة تُقطع بعد الترتيب (نفس سلوك طبقة المعاينة)
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
+    let total = scored.len();
+    let paged = scored.into_iter().skip(offset as usize).take(limit as usize);
+
+    let workers: Vec<Value> = paged.map(|(r, score)| json!({
         "user_id": r.id, "full_name": r.full_name, "headline": r.headline,
         "specialty": r.specialty_name, "specialty_id": r.specialty_id,
         "experience_years": r.experience_years, "expected_wage": r.expected_wage, "wage_type": r.wage_type,
@@ -118,7 +123,7 @@ async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> App
         "rating_avg": r.rating_avg, "rating_count": r.rating_count, "verified": r.verified,
         "score": score,
     })).collect();
-    Ok(JsonRes(json!({ "workers": workers, "sort": "match_score_desc", "weights": w })))
+    Ok(JsonRes(json!({ "workers": workers, "page": page, "limit": limit, "total": total, "sort": "match_score_desc", "weights": w })))
 }
 
 #[derive(Debug, sqlx::FromRow)]

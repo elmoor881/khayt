@@ -197,20 +197,41 @@ async fn message_balance(State(state): State<SharedState>, headers: HeaderMap) -
     Ok(JsonRes(snap))
 }
 
-async fn message_usage(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
+async fn message_usage(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
     let (_u, ctx) = org_context(&state, &headers).await?;
-    let usage: Vec<(uuid::Uuid, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT id, credit_source::text, created_at FROM message_usage WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 200",
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 30, 100);
+    let usage: Vec<(uuid::Uuid, String, i32, chrono::DateTime<chrono::Utc>, uuid::Uuid, uuid::Uuid, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT mu.id, mu.credit_source::text, mu.quantity, mu.created_at, mu.conversation_id, mu.recipient_worker_id,
+                u.full_name AS worker_name, m.body AS message_preview
+         FROM message_usage mu
+         LEFT JOIN users u ON u.id = mu.recipient_worker_id
+         LEFT JOIN messages m ON m.id = mu.message_id
+         WHERE mu.organization_id = $1
+         ORDER BY mu.created_at DESC LIMIT $2 OFFSET $3",
+    ).bind(ctx.org_id).bind(limit).bind(offset).fetch_all(&state.db).await?;
+    let reserve_tx: Vec<(String, i32, i32, i32, Option<String>, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT transaction_type::text, quantity, balance_before, balance_after, source, reason, created_at
+         FROM reserve_transactions WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50",
     ).bind(ctx.org_id).fetch_all(&state.db).await?;
-    let reserve_tx: Vec<(String, i32, i32, i32, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT transaction_type::text, quantity, balance_before, balance_after, reason, created_at FROM reserve_transactions WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 100",
-    ).bind(ctx.org_id).fetch_all(&state.db).await?;
+    let summary: (i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT COUNT(*) FROM message_usage WHERE organization_id = $1),
+            (SELECT COUNT(*) FROM message_usage WHERE organization_id = $1 AND credit_source = 'PACKAGE'),
+            (SELECT COUNT(*) FROM message_usage WHERE organization_id = $1 AND credit_source = 'RESERVE')",
+    ).bind(ctx.org_id).fetch_one(&state.db).await?;
     let snap = credit_engine::balance_snapshot(&state.db, ctx.org_id).await?;
     Ok(JsonRes(json!({
-        "usage": usage.into_iter().map(|(id, s, t)| json!({"id": id, "credit_source": s, "created_at": t.to_rfc3339()})).collect::<Vec<_>>(),
-        "reserve_transactions": reserve_tx.into_iter().map(|(t, q, b, a, r, c)| json!({
-            "transaction_type": t, "quantity": q, "balance_before": b, "balance_after": a, "reason": r, "created_at": c.to_rfc3339(),
+        "usage": usage.into_iter().map(|(id, s, qty, t, conv, worker, wname, preview)| json!({
+            "id": id, "credit_source": s, "quantity": qty, "created_at": t.to_rfc3339(),
+            "conversation_id": conv, "recipient_worker_id": worker,
+            "worker_name": wname, "message_preview": preview,
         })).collect::<Vec<_>>(),
+        "reserve_transactions": reserve_tx.into_iter().map(|(t, qty, b, a, source, reason, c)| json!({
+            "transaction_type": t, "quantity": qty, "balance_before": b, "balance_after": a,
+            "source": source, "reason": reason, "created_at": c.to_rfc3339(),
+        })).collect::<Vec<_>>(),
+        "summary": { "total_charged": summary.0, "from_package": summary.1, "from_reserve": summary.2 },
         "balance": snap,
+        "page": page, "limit": limit,
     })))
 }

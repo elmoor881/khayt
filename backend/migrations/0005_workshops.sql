@@ -14,7 +14,7 @@ CREATE TABLE workshops (
     min_order_qty INT NOT NULL DEFAULT 1,
     lead_time_days INT,
     accepting_orders BOOLEAN NOT NULL DEFAULT TRUE,
-    rating_avg REAL NOT NULL DEFAULT 0,
+    rating_avg DOUBLE PRECISION NOT NULL DEFAULT 0,
     rating_count INT NOT NULL DEFAULT 0,
     is_demo BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -60,8 +60,8 @@ CREATE TABLE production_capacity (
     workshop_id UUID NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
     product_type TEXT NOT NULL,
     daily_capacity INT NOT NULL CHECK (daily_capacity >= 0),
-    unit_price_min REAL,
-    unit_price_max REAL,
+    unit_price_min DOUBLE PRECISION,
+    unit_price_max DOUBLE PRECISION,
     notes TEXT
 );
 
@@ -72,7 +72,7 @@ CREATE TABLE services (
     service_type TEXT NOT NULL CHECK (service_type IN ('PATTERN', 'CUTTING', 'EMBROIDERY', 'FINISHING', 'MAINTENANCE', 'SAMPLING', 'TECHNICAL', 'OTHER')),
     title TEXT NOT NULL,
     description TEXT,
-    price_from REAL,
+    price_from DOUBLE PRECISION,
     unit TEXT,
     delivery_days INT,
     active BOOLEAN NOT NULL DEFAULT TRUE,

@@ -7,7 +7,7 @@ CREATE TABLE production_orders (
     design_url TEXT,
     specs TEXT,
     materials TEXT,
-    target_price REAL CHECK (target_price IS NULL OR target_price >= 0),
+    target_price DOUBLE PRECISION CHECK (target_price IS NULL OR target_price >= 0),
     currency TEXT NOT NULL DEFAULT 'EGP',
     deadline DATE,
     quality_terms TEXT,
@@ -34,8 +34,8 @@ CREATE TABLE production_bids (
     id UUID PRIMARY KEY,
     order_id UUID NOT NULL REFERENCES production_orders(id) ON DELETE CASCADE,
     bidder_organization_id UUID NOT NULL REFERENCES organizations(id),
-    unit_price REAL NOT NULL CHECK (unit_price > 0),
-    total_price REAL NOT NULL CHECK (total_price > 0),
+    unit_price DOUBLE PRECISION NOT NULL CHECK (unit_price > 0),
+    total_price DOUBLE PRECISION NOT NULL CHECK (total_price > 0),
     duration_days INT NOT NULL CHECK (duration_days > 0),
     monthly_capacity INT,
     conditions TEXT,
@@ -51,8 +51,8 @@ CREATE TABLE production_bid_items (
     bid_id UUID NOT NULL REFERENCES production_bids(id) ON DELETE CASCADE,
     item_desc TEXT NOT NULL,
     quantity INT NOT NULL DEFAULT 1,
-    unit_price REAL NOT NULL DEFAULT 0,
-    total_price REAL NOT NULL DEFAULT 0
+    unit_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    total_price DOUBLE PRECISION NOT NULL DEFAULT 0
 );
 
 CREATE TABLE production_agreements (
@@ -61,8 +61,8 @@ CREATE TABLE production_agreements (
     bid_id UUID NOT NULL REFERENCES production_bids(id),
     factory_organization_id UUID NOT NULL REFERENCES organizations(id),
     workshop_organization_id UUID NOT NULL REFERENCES organizations(id),
-    unit_price REAL NOT NULL,
-    total_price REAL NOT NULL,
+    unit_price DOUBLE PRECISION NOT NULL,
+    total_price DOUBLE PRECISION NOT NULL,
     duration_days INT NOT NULL,
     deadline DATE,
     terms_snapshot TEXT NOT NULL, -- لقطة الشروط عند الاتفاق: كل تعديل بموافقة الأطراف (4.5)

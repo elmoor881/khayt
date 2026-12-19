@@ -2,7 +2,9 @@
 // الوحدات المحاسبية (credit_engine) مستقلة تماماً عن واجهة المراسلات — المراسلات تطلب منها حصراً.
 pub mod administration;
 pub mod auth;
+pub mod completion;
 pub mod credit_engine;
+pub mod demo_seed;
 pub mod jobs;
 pub mod messaging;
 pub mod notifications;

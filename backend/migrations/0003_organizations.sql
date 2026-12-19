@@ -16,7 +16,7 @@ CREATE TABLE organizations (
     status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
     verification_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (verification_status IN ('PENDING', 'APPROVED', 'REJECTED')),
     profile_level TEXT NOT NULL DEFAULT 'BASIC' CHECK (profile_level IN ('BASIC', 'PROFESSIONAL', 'ADVANCED')),
-    rating_avg REAL NOT NULL DEFAULT 0,
+    rating_avg DOUBLE PRECISION NOT NULL DEFAULT 0,
     rating_count INT NOT NULL DEFAULT 0,
     is_demo BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

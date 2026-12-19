@@ -14,34 +14,57 @@ pub fn router() -> Router<SharedState> {
 }
 
 async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
     let gov: Option<i32> = q.get("governorate").and_then(|v| v.as_i64()).map(|v| v as i32);
+    let city = q.get("city").and_then(|v| v.as_str()).map(|s| format!("%{}%", s));
     let specialty = q.get("specialty").and_then(|v| v.as_str()).map(|s| format!("%{}%", s));
     let min_capacity: Option<i32> = q.get("min_capacity").and_then(|v| v.as_i64()).map(|v| v as i32);
     let accepting = q.get("accepting_orders").and_then(|v| v.as_str()).map(|s| s == "1");
 
-    let rows: Vec<(uuid::Uuid, String, i32, i32, i32, bool, f64, i32, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT w.id, o.name, w.machines_count, w.workers_count, w.capacity_per_day, w.accepting_orders, o.rating_avg, o.rating_count,
-                g.name_ar, (SELECT string_agg(s.name_ar, ', ') FROM workshop_skills ws JOIN specialties s ON s.id = ws.specialty_id WHERE ws.workshop_id = w.id)
+    let rows: Vec<crate::modules::completion::WorkshopListRow> = sqlx::query_as(
+        "SELECT w.id, o.name, o.description, o.city, o.verification_status::text AS verification, o.rating_avg, o.rating_count,
+                g.name_ar AS governorate,
+                w.machines_count, w.workers_count, w.capacity_per_day, w.capacity_unit, w.min_order_qty,
+                w.lead_time_days, w.accepting_orders, w.is_demo,
+                (SELECT string_agg(s.name_ar, ', ') FROM workshop_skills ws JOIN specialties s ON s.id = ws.specialty_id WHERE ws.workshop_id = w.id) AS specialties
          FROM workshops w
          JOIN organizations o ON o.id = w.organization_id
          LEFT JOIN governorates g ON g.id = o.governorate_id
-         WHERE o.status = 'ACTIVE'
+         WHERE o.status = 'ACTIVE' AND o.org_type = 'WORKSHOP'
            AND ($1::int IS NULL OR o.governorate_id = $1)
-           AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM workshop_skills ws2 JOIN specialties s2 ON s2.id = ws2.specialty_id WHERE ws2.workshop_id = w.id AND s2.name_ar ILIKE $2))
-           AND ($3::int IS NULL OR w.capacity_per_day >= $3)
-           AND ($4::bool IS NULL OR w.accepting_orders = $4)
-         ORDER BY w.accepting_orders DESC, o.rating_avg DESC
-         LIMIT 100",
+           AND ($2::text IS NULL OR o.city ILIKE $2)
+           AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM workshop_skills ws2 JOIN specialties s2 ON s2.id = ws2.specialty_id WHERE ws2.workshop_id = w.id AND s2.name_ar ILIKE $3))
+           AND ($4::int IS NULL OR w.capacity_per_day >= $4)
+           AND ($5::bool IS NULL OR w.accepting_orders = $5)
+         ORDER BY w.accepting_orders DESC, o.rating_avg DESC, w.capacity_per_day DESC
+         LIMIT $6 OFFSET $7",
     )
-    .bind(gov).bind(specialty).bind(min_capacity).bind(accepting)
+    .bind(gov).bind(city.as_deref()).bind(specialty.as_deref()).bind(min_capacity).bind(accepting)
+    .bind(limit).bind(offset)
     .fetch_all(&state.db).await?;
+    let total: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM workshops w JOIN organizations o ON o.id = w.organization_id
+         WHERE o.status = 'ACTIVE' AND o.org_type = 'WORKSHOP'
+           AND ($1::int IS NULL OR o.governorate_id = $1)
+           AND ($2::text IS NULL OR o.city ILIKE $2)
+           AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM workshop_skills ws2 JOIN specialties s2 ON s2.id = ws2.specialty_id WHERE ws2.workshop_id = w.id AND s2.name_ar ILIKE $3))
+           AND ($4::int IS NULL OR w.capacity_per_day >= $4)
+           AND ($5::bool IS NULL OR w.accepting_orders = $5)",
+    )
+    .bind(gov).bind(city.as_deref()).bind(specialty.as_deref()).bind(min_capacity).bind(accepting)
+    .fetch_one(&state.db).await?;
 
-    let workshops: Vec<Value> = rows.into_iter().map(|(id, name, machines, workers, capacity, accepting, rating, rc, gov_name, specs)| json!({
-        "id": id, "name": name, "machines_count": machines, "workers_count": workers,
-        "capacity_per_day": capacity, "accepting_orders": accepting,
-        "rating_avg": rating, "rating_count": rc, "governorate": gov_name, "specialties": specs,
+    let workshops: Vec<Value> = rows.into_iter().map(|r| json!({
+        "id": r.id, "name": r.name, "about": r.description, "description": r.description,
+        "city": r.city, "verification_status": r.verification,
+        "rating_avg": r.rating_avg, "rating_count": r.rating_count, "governorate": r.governorate,
+        "machines_count": r.machines_count, "workers_count": r.workers_count,
+        "capacity_per_day": r.capacity_per_day, "capacity_unit": r.capacity_unit,
+        "min_order_qty": r.min_order_qty, "lead_time_days": r.lead_time_days,
+        "accepting_orders": r.accepting_orders, "is_demo": r.is_demo,
+        "specialties": crate::modules::completion::csv_list(&r.specialties),
     })).collect();
-    Ok(JsonRes(json!({ "workshops": workshops })))
+    Ok(JsonRes(json!({ "workshops": workshops, "page": page, "limit": limit, "total": total.0 })))
 }
 
 async fn profile(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {

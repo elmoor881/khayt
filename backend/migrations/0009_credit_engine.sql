@@ -5,7 +5,7 @@ CREATE TABLE message_plans (
     id UUID PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
-    price REAL NOT NULL CHECK (price >= 0),
+    price DOUBLE PRECISION NOT NULL CHECK (price >= 0),
     currency TEXT NOT NULL DEFAULT 'EGP',
     billing_period TEXT NOT NULL DEFAULT 'MONTHLY' CHECK (billing_period IN ('MONTHLY', 'QUARTERLY', 'YEARLY')),
     included_messages INT NOT NULL CHECK (included_messages >= 0),
@@ -18,7 +18,7 @@ CREATE TABLE message_plans (
     reserve_pack_allowed BOOLEAN NOT NULL DEFAULT TRUE,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     is_default BOOLEAN NOT NULL DEFAULT FALSE,
-    promo_price REAL,
+    promo_price DOUBLE PRECISION,
     promo_until DATE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -102,7 +102,7 @@ CREATE TABLE reserve_packs (
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     units INT NOT NULL CHECK (units > 0),
-    price REAL NOT NULL CHECK (price > 0),
+    price DOUBLE PRECISION NOT NULL CHECK (price > 0),
     currency TEXT NOT NULL DEFAULT 'EGP',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()

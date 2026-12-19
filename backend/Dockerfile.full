@@ -1,0 +1,28 @@
+# KHAYT Backend — الصورة الكاملة: خادم Rust + PostgreSQL داخل نفس الحاوية
+# حل تفعيل البنية الكاملة (PostgreSQL حقيقي + Axum/SQLx) بانتظار فراغ خانة القاعدة
+# الحرة الوحيدة في حساب Render (مشغولة بمشروع آخر حتى 2026-12-28 — راجع docs/DEPLOYMENT.md).
+# القرص مؤقت: بيانات العرض تُبذر تلقائياً عند كل إقلاع (SEED_DEMO=1).
+FROM rust:1.100-slim AS builder
+WORKDIR /app
+COPY Cargo.toml Cargo.lock* ./
+# طبقة التخزين المؤقت للاعتماديات
+RUN mkdir -p src && echo "fn main() {}" > src/main.rs && \
+    cargo build --release 2>/dev/null || true
+COPY src ./src
+COPY migrations ./migrations
+COPY seed_demo.sql ./
+RUN touch src/main.rs && cargo build --release
+
+FROM debian:bookworm-slim AS runtime
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/target/release/khayt-backend /app/khayt-backend
+COPY --from=builder /app/migrations /app/migrations
+COPY entrypoint-full.sh /app/entrypoint-full.sh
+RUN chmod +x /app/entrypoint-full.sh
+ENV PGDATA=/var/lib/postgresql/data
+# Render يمرر PORT (10000 افتراضياً) — يحترمه BIND_ADDR في entrypoint
+# فحص الصحة عبر Render نفسه: Health Check Path = /health
+EXPOSE 3000
+CMD ["/app/entrypoint-full.sh"]

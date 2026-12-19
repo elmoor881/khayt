@@ -6,7 +6,7 @@ CREATE TABLE invoices (
     action TEXT NOT NULL CHECK (action IN ('PLAN_CHANGE', 'RENEWAL', 'RESERVE_PACK')),
     reference_id TEXT, -- plan_id / subscription_id / pack_id
     description TEXT NOT NULL,
-    amount REAL NOT NULL CHECK (amount >= 0),
+    amount DOUBLE PRECISION NOT NULL CHECK (amount >= 0),
     currency TEXT NOT NULL DEFAULT 'EGP',
     status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'CANCELLED', 'REFUNDED')),
     period_start TIMESTAMPTZ,

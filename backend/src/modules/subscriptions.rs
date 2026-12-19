@@ -21,14 +21,19 @@ pub fn router() -> Router<SharedState> {
 }
 
 pub async fn list_plans(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(uuid::Uuid, String, f64, i32, i32, i32, i32, i32)> = sqlx::query_as(
-        "SELECT id, name, price, included_messages, unique_worker_limit, active_jobs_limit, production_orders_limit, member_limit
+    let rows: Vec<(uuid::Uuid, String, String, f64, String, String, i32, i32, i32, i32, i32, Option<String>, String, bool, bool)> = sqlx::query_as(
+        "SELECT id, code, name, price, currency, billing_period::text, included_messages, unique_worker_limit,
+                active_jobs_limit, production_orders_limit, member_limit, search_features, visibility::text,
+                reserve_pack_allowed, is_default
          FROM message_plans WHERE active = true ORDER BY price ASC",
     ).fetch_all(&state.db).await?;
-    let plans: Vec<Value> = rows.into_iter().map(|(id, name, price, msgs, workers, jobs, orders, members)| json!({
-        "id": id, "name": name, "price": price, "included_messages": msgs,
+    let plans: Vec<Value> = rows.into_iter().map(|(id, code, name, price, currency, period, msgs, workers, jobs, orders, members, features, visibility, reserve_ok, is_default)| json!({
+        "id": id, "code": code, "name": name, "price": price, "currency": currency,
+        "billing_period": period, "included_messages": msgs,
         "unique_worker_limit": workers, "active_jobs_limit": jobs,
         "production_orders_limit": orders, "member_limit": members,
+        "search_features": features, "visibility": visibility,
+        "reserve_pack_allowed": reserve_ok, "active": true, "is_default": is_default,
     })).collect();
     Ok(JsonRes(json!({ "plans": plans })))
 }
@@ -141,11 +146,14 @@ async fn purchase_pack(State(state): State<SharedState>, headers: HeaderMap, Jso
 
 async fn invoices(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
     let (_u, ctx) = org_context(&state, &headers).await?;
-    let rows: Vec<(uuid::Uuid, String, f64, String)> = sqlx::query_as(
-        "SELECT id, description, amount, status::text FROM invoices WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50",
+    let rows: Vec<(uuid::Uuid, String, String, String, f64, String, String, chrono::DateTime<chrono::Utc>, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+        "SELECT id, kind::text, action::text, description, amount, status::text, currency, created_at, paid_at
+         FROM invoices WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50",
     ).bind(ctx.org_id).fetch_all(&state.db).await?;
-    let invs: Vec<Value> = rows.into_iter().map(|(id, desc, amount, status)| json!({
-        "id": id, "description": desc, "amount": amount, "status": status,
+    let invs: Vec<Value> = rows.into_iter().map(|(id, kind, action, desc, amount, status, currency, created, paid)| json!({
+        "id": id, "kind": kind, "action": action, "description": desc, "amount": amount,
+        "status": status, "currency": currency, "created_at": created.to_rfc3339(),
+        "paid_at": paid.map(|t| t.to_rfc3339()),
     })).collect();
     Ok(JsonRes(json!({ "invoices": invs })))
 }

@@ -1,5 +1,5 @@
 // وحدة الإشعارات — إشعارات النظام مجانية ولا تُحسب ضمن أي رصيد (5.5)
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json as JsonRes, Router};
@@ -17,18 +17,22 @@ pub fn router() -> Router<SharedState> {
         .route("/notifications/{id}/read", axum::routing::put(mark_read))
 }
 
-async fn list(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
+async fn list(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
     let user = require_user(&state.db, &headers).await?;
-    let rows: Vec<(uuid::Uuid, String, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>)> =
+    let (_page, limit, _offset) = crate::modules::completion::page_params(&q, 30, 60);
+    let rows: Vec<(uuid::Uuid, String, String, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>)> =
         sqlx::query_as(
-            "SELECT id, title, body, link, read_at, created_at FROM notifications
-             WHERE user_id = $1 ORDER BY created_at DESC LIMIT 60",
-        ).bind(user.id).fetch_all(&state.db).await?;
-    let notifs: Vec<Value> = rows.into_iter().map(|(id, title, body, link, read, created)| json!({
-        "id": id, "title": title, "body": body, "link": link,
+            "SELECT id, type, title, body, link, read_at, created_at FROM notifications
+             WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2",
+        ).bind(user.id).bind(limit).fetch_all(&state.db).await?;
+    let unread: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL",
+    ).bind(user.id).fetch_one(&state.db).await?;
+    let notifs: Vec<Value> = rows.into_iter().map(|(id, ntype, title, body, link, read, created)| json!({
+        "id": id, "type": ntype, "title": title, "body": body, "link": link,
         "read_at": read.map(|t| t.to_rfc3339()), "created_at": created.map(|t| t.to_rfc3339()),
     })).collect();
-    Ok(JsonRes(json!({ "notifications": notifs })))
+    Ok(JsonRes(json!({ "notifications": notifs, "unread": unread.0 })))
 }
 
 async fn mark_read(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {

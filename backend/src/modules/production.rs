@@ -1,5 +1,5 @@
 // وحدة طلبيات الإنتاج (4.4 + 4.5): 11 حالة + عروض + ترسية + اتفاق + مراحل
-use axum::extract::{Path, State, Json};
+use axum::extract::{Path, Query, State, Json};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -14,7 +14,7 @@ use crate::state::SharedState;
 pub fn router() -> Router<SharedState> {
     Router::new()
         .route("/production-orders", get(list_public).post(create))
-        .route("/production-orders/{id}", get(detail))
+        .route("/production-orders/{id}", get(detail).put(crate::modules::completion::update_order))
         .route("/production-orders/{id}/publish", post(publish))
         .route("/production-orders/{id}/bids", get(order_bids).post(submit_bid))
         .route("/production-orders/{id}/award", post(award))
@@ -23,18 +23,64 @@ pub fn router() -> Router<SharedState> {
         .route("/agreements/{id}/deliveries", post(record_delivery))
 }
 
-async fn list_public(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(uuid::Uuid, String, String, i32, Option<f64>, Option<String>, String)> = sqlx::query_as(
-        "SELECT po.id, po.product_type, o.name, po.quantity, po.target_price, po.deadline, po.status::text
-         FROM production_orders po JOIN organizations o ON o.id = po.organization_id
-         WHERE po.status IN ('PUBLISHED','RECEIVING_OFFERS','REVIEWING_OFFERS')
-         ORDER BY po.created_at DESC LIMIT 100",
-    ).fetch_all(&state.db).await?;
-    let orders: Vec<Value> = rows.into_iter().map(|(id, product, org, qty, price, deadline, status)| json!({
-        "id": id, "product_type": product, "organization": { "name": org }, "quantity": qty,
-        "target_price": price, "deadline": deadline, "status": status,
+async fn list_public(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
+    let status = q.get("status").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let mine = q.get("mine").and_then(|v| v.as_str()) == Some("1");
+    let mut conds: Vec<String> = Vec::new();
+    let mut status_bind: Option<String> = None;
+    let mut org_bind: Option<uuid::Uuid> = None;
+    if mine {
+        let (_u, ctx) = org_context(&state, &headers).await?;
+        org_bind = Some(ctx.org_id);
+        conds.push("po.organization_id = $1".to_string());
+    } else {
+        match status.as_deref() {
+            Some(s) if s != "ALL" => {
+                status_bind = Some(s.to_string());
+                conds.push("po.status::text = $1".to_string());
+            }
+            _ => conds.push("po.status::text IN ('PUBLISHED','RECEIVING_OFFERS','REVIEWING_OFFERS')".to_string()),
+        }
+    }
+    let has_filter = status_bind.is_some() || org_bind.is_some();
+    let limit_ph = if has_filter { 2 } else { 1 };
+    let offset_ph = limit_ph + 1;
+    let base_sql = "SELECT po.id, po.product_type, po.quantity, po.target_price, po.currency, po.deadline, po.quality_terms,
+                po.delivery_location, po.status::text, po.materials, po.specs, po.design_url, po.is_demo, po.created_at,
+                o.name AS org_name, o.verification_status::text AS org_verification,
+                g.name_ar AS governorate, o.city,
+                (SELECT COUNT(*) FROM production_bids b WHERE b.order_id = po.id) AS bids_count
+         FROM production_orders po
+         JOIN organizations o ON o.id = po.organization_id
+         LEFT JOIN governorates g ON g.id = o.governorate_id";
+    let rows_sql = format!(
+        "{base_sql} WHERE {} ORDER BY po.created_at DESC LIMIT ${limit_ph} OFFSET ${offset_ph}",
+        conds.join(" AND ")
+    );
+    let mut qb = sqlx::query_as::<_, crate::modules::completion::OrderListRow>(&rows_sql);
+    if status_bind.is_some() { qb = qb.bind(status_bind.clone()); }
+    if org_bind.is_some() { qb = qb.bind(org_bind); }
+    let rows = qb.bind(limit).bind(offset).fetch_all(&state.db).await?;
+    let count_sql = format!("SELECT COUNT(*) FROM production_orders po WHERE {}", conds.join(" AND "));
+    let mut cb = sqlx::query_as::<_, (i64,)>(&count_sql);
+    if status_bind.is_some() { cb = cb.bind(status_bind); }
+    if org_bind.is_some() { cb = cb.bind(org_bind); }
+    let total = cb.fetch_one(&state.db).await?.0;
+    let orders: Vec<Value> = rows.into_iter().map(|r| json!({
+        "id": r.id, "product_type": r.product_type, "quantity": r.quantity,
+        "target_price": r.target_price, "currency": r.currency,
+        "deadline": r.deadline.map(|d| d.to_string()),
+        "quality_terms": r.quality_terms, "delivery_location": r.delivery_location,
+        "status": r.status,
+        "status_ar": crate::modules::completion::order_status_ar(&r.status),
+        "materials": r.materials, "specs": r.specs, "design_url": r.design_url,
+        "is_demo": r.is_demo, "created_at": r.created_at.to_rfc3339(),
+        "organization": { "id": Value::Null, "name": r.org_name, "verification_status": r.org_verification },
+        "location": { "governorate": r.governorate, "city": r.city },
+        "bids_count": r.bids_count,
     })).collect();
-    Ok(JsonRes(json!({ "orders": orders })))
+    Ok(JsonRes(json!({ "orders": orders, "page": page, "limit": limit, "total": total })))
 }
 
 async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
@@ -92,28 +138,95 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     Ok((StatusCode::CREATED, JsonRes(json!({ "order": { "id": id, "status": status } }))).into_response())
 }
 
-async fn detail(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
-    let r: Option<(uuid::Uuid, String, uuid::Uuid, String, i32, Option<f64>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String)> =
-        sqlx::query_as(
-            "SELECT po.id, po.product_type, po.organization_id, o.name, po.quantity, po.target_price, po.deadline, po.specs,
-                    po.materials, po.quality_terms, po.delivery_location, po.status::text
-             FROM production_orders po JOIN organizations o ON o.id = po.organization_id WHERE po.id = $1",
-        ).bind(id).fetch_optional(&state.db).await?;
-    let (oid, product, org_id, org_name, qty, price, deadline, specs, materials, quality, location, status) =
-        r.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
-    // صور الطلبية المرفوعة (5.6)
-    let images: Vec<(uuid::Uuid, Option<String>, i32)> = sqlx::query_as(
-        "SELECT id, caption, bytes FROM uploaded_images WHERE context = 'PRODUCTION_ORDER' AND ref_id = $1 AND status = 'ACTIVE' ORDER BY created_at ASC",
+async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
+    let r: Option<crate::modules::completion::OrderDetailRow> = sqlx::query_as(
+        "SELECT po.id, po.product_type, po.organization_id, po.quantity, po.target_price, po.currency, po.deadline,
+                po.specs, po.materials, po.quality_terms, po.delivery_location, po.status::text, po.design_url,
+                po.is_demo, po.created_at,
+                o.name AS org_name, o.verification_status::text AS org_verification, o.profile_level::text AS org_level,
+                g.name_ar AS governorate, o.city
+         FROM production_orders po JOIN organizations o ON o.id = po.organization_id
+         LEFT JOIN governorates g ON g.id = o.governorate_id
+         WHERE po.id = $1",
+    ).bind(id).fetch_optional(&state.db).await?;
+    let r = r.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
+    // مواصفات مرقّمة + صور مرفوعة (5.6)
+    let specs_list: Vec<(String, String)> = sqlx::query_as(
+        "SELECT spec_key, spec_value FROM production_specs WHERE order_id = $1",
     ).bind(id).fetch_all(&state.db).await?;
-    let images_json: Vec<Value> = images.into_iter().map(|(img_id, caption, bytes)| json!({
+    let images: Vec<(uuid::Uuid, Option<String>, i32, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT id, caption, bytes, created_at FROM uploaded_images WHERE context = 'PRODUCTION_ORDER' AND ref_id = $1 AND status = 'ACTIVE' ORDER BY created_at ASC",
+    ).bind(id).fetch_all(&state.db).await?;
+    let images_json: Vec<Value> = images.into_iter().map(|(img_id, caption, bytes, created)| json!({
         "id": img_id, "url": format!("/api/v1/images/{img_id}"), "caption": caption, "bytes": bytes,
+        "created_at": created.to_rfc3339(),
     })).collect();
-    Ok(JsonRes(json!({ "order": {
-        "id": oid, "product_type": product, "organization": { "id": org_id, "name": org_name },
-        "quantity": qty, "target_price": price, "deadline": deadline, "specs": specs,
-        "materials": materials, "quality_terms": quality, "delivery_location": location, "status": status,
-        "images": images_json,
-    }})))
+    // العروض: المصنع يرى الكل، الورشة ترى عرضها فقط، غير المسجلين لا يروا الأسعار
+    let user = crate::security::resolve_user(&state.db, &headers).await;
+    let mut bids: Vec<Value> = Vec::new();
+    if let Some(u) = &user {
+        let my_orgs: Vec<(uuid::Uuid,)> = sqlx::query_as(
+            "SELECT organization_id FROM organization_members WHERE user_id = $1 AND status = 'ACTIVE'",
+        ).bind(u.id).fetch_all(&state.db).await?;
+        let mine: Vec<uuid::Uuid> = my_orgs.into_iter().map(|x| x.0).collect();
+        if mine.contains(&r.organization_id) {
+            let rows: Vec<crate::modules::completion::BidFullRow> = sqlx::query_as(
+                "SELECT b.id, b.bidder_organization_id, b.unit_price, b.total_price, b.duration_days, b.monthly_capacity,
+                        b.conditions, b.notes, b.status::text, b.created_at,
+                        o.name AS bidder_name, w.machines_count, w.capacity_per_day, w.lead_time_days,
+                        o.city, o.verification_status::text AS bidder_verification, o.rating_avg AS bidder_rating, o.rating_count AS bidder_rating_count
+                 FROM production_bids b
+                 JOIN organizations o ON o.id = b.bidder_organization_id
+                 LEFT JOIN workshops w ON w.organization_id = b.bidder_organization_id
+                 WHERE b.order_id = $1 ORDER BY b.total_price ASC",
+            ).bind(id).fetch_all(&state.db).await?;
+            bids = rows.into_iter().map(|x| json!({
+                "id": x.id, "bidder_organization_id": x.bidder_organization_id,
+                "unit_price": x.unit_price, "total_price": x.total_price,
+                "duration_days": x.duration_days, "monthly_capacity": x.monthly_capacity,
+                "conditions": x.conditions, "notes": x.notes, "status": x.status,
+                "created_at": x.created_at.to_rfc3339(),
+                "bidder_name": x.bidder_name, "machines_count": x.machines_count,
+                "capacity_per_day": x.capacity_per_day, "lead_time_days": x.lead_time_days,
+                "city": x.city, "bidder_verification": x.bidder_verification,
+                "bidder_rating": x.bidder_rating, "bidder_rating_count": x.bidder_rating_count,
+            })).collect();
+        } else if !mine.is_empty() {
+            let rows: Vec<crate::modules::completion::BidLimitedRow> = sqlx::query_as(
+                "SELECT b.id, b.bidder_organization_id, b.duration_days, b.status::text, b.created_at,
+                        o.name AS bidder_name,
+                        (SELECT capacity_per_day FROM workshops WHERE organization_id = b.bidder_organization_id) AS capacity_per_day
+                 FROM production_bids b JOIN organizations o ON o.id = b.bidder_organization_id
+                 WHERE b.order_id = $1 AND b.bidder_organization_id = ANY($2)",
+            ).bind(id).bind(&mine).fetch_all(&state.db).await?;
+            bids = rows.into_iter().map(|x| json!({
+                "id": x.id, "bidder_organization_id": x.bidder_organization_id,
+                "duration_days": x.duration_days, "status": x.status,
+                "created_at": x.created_at.to_rfc3339(),
+                "bidder_name": x.bidder_name, "capacity_per_day": x.capacity_per_day,
+            })).collect();
+        }
+    }
+    let agreement: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM production_agreements WHERE order_id = $1")
+        .bind(id).fetch_optional(&state.db).await?;
+    Ok(JsonRes(json!({
+        "order": {
+            "id": r.id, "product_type": r.product_type, "quantity": r.quantity,
+            "target_price": r.target_price, "currency": r.currency,
+            "deadline": r.deadline.map(|d| d.to_string()),
+            "quality_terms": r.quality_terms, "delivery_location": r.delivery_location,
+            "status": r.status,
+            "status_ar": crate::modules::completion::order_status_ar(&r.status),
+            "materials": r.materials, "specs": r.specs, "design_url": r.design_url,
+            "is_demo": r.is_demo, "created_at": r.created_at.to_rfc3339(),
+            "organization": { "id": r.organization_id, "name": r.org_name, "verification_status": r.org_verification, "profile_level": r.org_level },
+            "location": { "governorate": r.governorate, "city": r.city },
+            "specs_list": specs_list.into_iter().map(|(k, v)| json!({ "spec_key": k, "spec_value": v })).collect::<Vec<_>>(),
+            "images": images_json,
+        },
+        "bids": bids,
+        "has_agreement": agreement.is_some(),
+    })))
 }
 
 async fn publish(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {

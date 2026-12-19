@@ -1,5 +1,5 @@
 // وحدة المنشآت (3.2/3.5): إنشاء + عضويات + تعدد المنشآت
-use axum::extract::{Path, State, Json};
+use axum::extract::{Path, Query, State, Json};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -14,7 +14,7 @@ use crate::state::SharedState;
 pub fn router() -> Router<SharedState> {
     Router::new()
         .route("/organizations", post(create).get(mine))
-        .route("/organizations/{id}", get(public_profile))
+        .route("/organizations/{id}", get(public_profile).put(crate::modules::completion::update_org))
         .route("/organizations/{id}/members", get(members).post(add_member))
         .route("/factories", get(factories))
 }
@@ -166,14 +166,23 @@ async fn add_member(State(state): State<SharedState>, headers: HeaderMap, Path(i
     Ok(JsonRes(json!({ "added": true, "role": role, "can_message": can_message })))
 }
 
-async fn factories(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(uuid::Uuid, String, String, Option<String>, String)> = sqlx::query_as(
-        "SELECT id, name, org_type::text, description, verification_status::text
-         FROM organizations WHERE org_type IN ('FACTORY','BRAND') AND status = 'ACTIVE'
-         ORDER BY verification_status = 'APPROVED' DESC, rating_avg DESC LIMIT 50",
-    ).fetch_all(&state.db).await?;
-    let orgs: Vec<Value> = rows.into_iter().map(|(id, name, t, desc, verif)| json!({
-        "id": id, "name": name, "org_type": t, "description": desc, "verification_status": verif,
+async fn factories(State(state): State<SharedState>, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
+    let rows: Vec<(uuid::Uuid, String, String, Option<String>, Option<String>, String, String, f64, i32, Option<String>, bool)> = sqlx::query_as(
+        "SELECT o.id, o.name, o.org_type::text, o.description, o.city, o.profile_level::text, o.verification_status::text,
+                o.rating_avg, o.rating_count, g.name_ar AS governorate, o.is_demo
+         FROM organizations o LEFT JOIN governorates g ON g.id = o.governorate_id
+         WHERE o.org_type IN ('FACTORY','BRAND') AND o.status = 'ACTIVE'
+         ORDER BY o.verification_status = 'APPROVED' DESC, o.rating_avg DESC
+         LIMIT $1 OFFSET $2",
+    ).bind(limit).bind(offset).fetch_all(&state.db).await?;
+    let total: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM organizations WHERE org_type IN ('FACTORY','BRAND') AND status = 'ACTIVE'",
+    ).fetch_one(&state.db).await?;
+    let orgs: Vec<Value> = rows.into_iter().map(|(id, name, t, desc, city, level, verif, rating, rc, gov, is_demo)| json!({
+        "id": id, "name": name, "org_type": t, "description": desc, "city": city,
+        "profile_level": level, "verification_status": verif,
+        "rating_avg": rating, "rating_count": rc, "governorate": gov, "is_demo": is_demo,
     })).collect();
-    Ok(JsonRes(json!({ "organizations": orgs })))
+    Ok(JsonRes(json!({ "organizations": orgs, "page": page, "limit": limit, "total": total.0 })))
 }

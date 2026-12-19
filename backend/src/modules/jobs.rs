@@ -1,5 +1,5 @@
 // وحدة الوظائف (4.1) + التقديمات: دورة Draft→Published→Applications→Reviewing→Accepted→Closed
-use axum::extract::{Path, State, Json};
+use axum::extract::{Path, Query, State, Json};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -15,7 +15,7 @@ use crate::state::SharedState;
 pub fn router() -> Router<SharedState> {
     Router::new()
         .route("/jobs", get(list_public).post(create))
-        .route("/jobs/{id}", get(detail))
+        .route("/jobs/{id}", get(detail).put(crate::modules::completion::update_job))
         .route("/jobs/{id}/publish", post(publish))
         .route("/jobs/{id}/close", post(close))
         .route("/jobs/{id}/applications", get(applications).post(apply))
@@ -23,19 +23,74 @@ pub fn router() -> Router<SharedState> {
         .route("/worker/applications", get(my_applications))
 }
 
-async fn list_public(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(uuid::Uuid, String, String, i32, Option<f64>, Option<String>, Option<String>, String)> = sqlx::query_as(
-        "SELECT j.id, j.title, o.name, j.headcount, j.wage, j.employment_type::text, g.name_ar, j.status::text
+async fn list_public(State(state): State<SharedState>, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
+    // فلاتر + تصفيح + بطاقة مطابقة لطبقة المعاينة — ترقيم معاملات ديناميكي متجاور دائماً
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
+    let status = q.get("status").and_then(|v| v.as_str()).unwrap_or("PUBLISHED").to_string();
+    let gov: Option<i32> = crate::modules::completion::qnum(&q, "governorate").map(|v| v as i32);
+    let etype = q.get("employment_type").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let text = q.get("q").and_then(|v| v.as_str()).map(|s| format!("%{s}%"));
+    let specialty: Option<i32> = crate::modules::completion::qnum(&q, "specialty").map(|v| v as i32);
+    let all = status == "ALL";
+
+    let mut conds: Vec<String> = Vec::new();
+    let mut bind_status: Option<String> = None;
+    let mut next = 1usize;
+    if all {
+        conds.push("j.status::text IN ('PUBLISHED','REVIEWING','ACCEPTED')".to_string());
+    } else {
+        bind_status = Some(status.clone());
+        conds.push(format!("j.status::text = ${next}"));
+        next += 1;
+    }
+    conds.push(format!("(${next}::int IS NULL OR j.governorate_id = ${next})"));
+    let gov_ph = next; next += 1;
+    conds.push(format!("(${next}::text IS NULL OR j.employment_type::text = ${next})"));
+    let etype_ph = next; next += 1;
+    conds.push(format!("(${next}::int IS NULL OR j.specialty_id = ${next})"));
+    let spec_ph = next; next += 1;
+    conds.push(format!("(${next}::text IS NULL OR j.title ILIKE ${next} OR j.skills ILIKE ${next})"));
+    let text_ph = next; next += 1;
+
+    let base = "SELECT j.id, j.organization_id, j.title, j.employment_type::text, j.headcount, j.wage, j.wage_type,
+                j.hours_per_day, j.start_date, j.experience_required, j.skills, j.status::text, j.views_count,
+                j.applications_count, j.is_demo,
+                o.name AS org_name, o.verification_status::text AS org_verification, o.profile_level::text AS org_level,
+                g.name_ar AS governorate, j.city
          FROM jobs j JOIN organizations o ON o.id = j.organization_id
-         LEFT JOIN governorates g ON g.id = j.governorate_id
-         WHERE j.status IN ('PUBLISHED','REVIEWING','ACCEPTED')
-         ORDER BY j.created_at DESC LIMIT 100",
-    ).fetch_all(&state.db).await?;
-    let jobs: Vec<Value> = rows.into_iter().map(|(id, title, org, hc, wage, etype, gov, status)| json!({
-        "id": id, "title": title, "organization": { "name": org }, "headcount": hc,
-        "wage": wage, "employment_type": etype, "governorate": gov, "status": status,
+         LEFT JOIN governorates g ON g.id = j.governorate_id";
+    let rows_sql = format!(
+        "{base} WHERE {} ORDER BY o.profile_level DESC, j.created_at DESC LIMIT ${next} OFFSET ${}",
+        conds.join(" AND "), next + 1
+    );
+    let mut qb = sqlx::query_as::<_, crate::modules::completion::JobListRow>(&rows_sql);
+    if bind_status.is_some() { qb = qb.bind(bind_status.clone()); }
+    qb = qb.bind(gov).bind(etype.as_deref()).bind(specialty).bind(text.as_deref());
+    let rows = qb.bind(limit).bind(offset).fetch_all(&state.db).await?;
+
+    let count_sql = format!("SELECT COUNT(*) FROM jobs j WHERE {}", conds.join(" AND "));
+    let mut cb = sqlx::query_as::<_, (i64,)>(&count_sql);
+    if bind_status.is_some() { cb = cb.bind(bind_status); }
+    cb = cb.bind(gov).bind(etype.as_deref()).bind(specialty).bind(text.as_deref());
+    let total = cb.fetch_one(&state.db).await?.0;
+    let _ = (gov_ph, etype_ph, spec_ph, text_ph);
+
+    let jobs: Vec<Value> = rows.into_iter().map(|r| json!({
+        "id": r.id, "title": r.title,
+        "employment_type": r.employment_type,
+        "employment_type_ar": crate::modules::completion::employment_ar(&r.employment_type),
+        "headcount": r.headcount, "wage": r.wage, "wage_type": r.wage_type,
+        "hours_per_day": r.hours_per_day,
+        "start_date": r.start_date.map(|d| d.to_string()),
+        "experience_required": r.experience_required,
+        "skills": crate::modules::completion::csv_list(&r.skills),
+        "status": r.status, "views_count": r.views_count,
+        "applications_count": r.applications_count, "is_demo": r.is_demo,
+        "created_at": Value::Null,
+        "organization": { "id": r.organization_id, "name": r.org_name, "verification_status": r.org_verification, "profile_level": r.org_level },
+        "location": { "governorate": r.governorate, "city": r.city },
     })).collect();
-    Ok(JsonRes(json!({ "jobs": jobs })))
+    Ok(JsonRes(json!({ "jobs": jobs, "page": page, "limit": limit, "total": total })))
 }
 
 async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
@@ -86,20 +141,54 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     Ok((StatusCode::CREATED, JsonRes(json!({ "job": { "id": id, "status": status } }))).into_response())
 }
 
-async fn detail(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
-    let r: Option<(uuid::Uuid, String, uuid::Uuid, String, i32, Option<f64>, Option<String>, Option<String>, Option<String>, Option<String>, i32, i32, String)> =
-        sqlx::query_as(
-            "SELECT j.id, j.title, j.organization_id, o.name, j.headcount, j.wage, j.employment_type::text, g.name_ar, j.city, j.conditions, j.applications_count, j.views_count, j.status::text
-             FROM jobs j JOIN organizations o ON o.id = j.organization_id
-             LEFT JOIN governorates g ON g.id = j.governorate_id WHERE j.id = $1",
-        ).bind(id).fetch_optional(&state.db).await?;
-    let (jid, title, org_id, org_name, hc, wage, etype, gov, city, conditions, apps, views, status) =
-        r.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
-    sqlx::query("UPDATE jobs SET views_count = views_count + 1 WHERE id = $1").bind(jid).execute(&state.db).await?;
+async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
+    let r: Option<crate::modules::completion::JobDetailRow> = sqlx::query_as(
+        "SELECT j.id, j.organization_id, j.title, j.employment_type::text, j.headcount, j.wage, j.wage_type,
+                j.hours_per_day, j.start_date, j.experience_required, j.skills, j.status::text, j.views_count,
+                j.applications_count, j.is_demo, j.conditions, j.created_at, j.city,
+                o.name AS org_name, o.description AS org_description,
+                o.verification_status::text AS org_verification, o.profile_level::text AS org_level,
+                g.name_ar AS governorate, sp.name_ar AS specialty_name
+         FROM jobs j JOIN organizations o ON o.id = j.organization_id
+         LEFT JOIN governorates g ON g.id = j.governorate_id
+         LEFT JOIN specialties sp ON sp.id = j.specialty_id
+         WHERE j.id = $1",
+    ).bind(id).fetch_optional(&state.db).await?;
+    let r = r.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
+    sqlx::query("UPDATE jobs SET views_count = views_count + 1 WHERE id = $1").bind(id).execute(&state.db).await?;
+    let requirements: Vec<(String,)> = sqlx::query_as("SELECT requirement FROM job_requirements WHERE job_id = $1")
+        .bind(id).fetch_all(&state.db).await?;
+    // تقديمي أنا (إن وُجدت جلسة)
+    let me = crate::security::resolve_user(&state.db, &headers).await;
+    let my_application: Value = match me {
+        Some(u) => {
+            let app: Option<(uuid::Uuid, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+                "SELECT id, status::text, created_at FROM job_applications WHERE job_id = $1 AND worker_user_id = $2",
+            ).bind(id).bind(u.id).fetch_optional(&state.db).await?;
+            match app {
+                Some((aid, st, created)) => json!({ "id": aid, "status": st, "created_at": created.to_rfc3339() }),
+                None => Value::Null,
+            }
+        }
+        None => Value::Null,
+    };
     Ok(JsonRes(json!({ "job": {
-        "id": jid, "title": title, "organization": { "id": org_id, "name": org_name },
-        "headcount": hc, "wage": wage, "employment_type": etype, "governorate": gov, "city": city,
-        "conditions": conditions, "applications_count": apps, "views_count": views, "status": status,
+        "id": r.id, "title": r.title,
+        "employment_type": r.employment_type,
+        "employment_type_ar": crate::modules::completion::employment_ar(&r.employment_type),
+        "headcount": r.headcount, "wage": r.wage, "wage_type": r.wage_type,
+        "hours_per_day": r.hours_per_day,
+        "start_date": r.start_date.map(|d| d.to_string()),
+        "experience_required": r.experience_required,
+        "skills": crate::modules::completion::csv_list(&r.skills),
+        "status": r.status, "views_count": r.views_count,
+        "applications_count": r.applications_count, "is_demo": r.is_demo,
+        "created_at": r.created_at.to_rfc3339(), "conditions": r.conditions,
+        "specialty": r.specialty_name, "org_description": r.org_description,
+        "requirements": requirements.into_iter().map(|(x,)| x).collect::<Vec<_>>(),
+        "my_application": my_application,
+        "organization": { "id": r.organization_id, "name": r.org_name, "verification_status": r.org_verification, "profile_level": r.org_level },
+        "location": { "governorate": r.governorate, "city": r.city },
     }})))
 }
 

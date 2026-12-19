@@ -14,7 +14,7 @@ CREATE TABLE reviews (
     communication_score INT NOT NULL CHECK (communication_score BETWEEN 1 AND 5),
     skill_score INT NOT NULL CHECK (skill_score BETWEEN 1 AND 5),
     respect_score INT NOT NULL CHECK (respect_score BETWEEN 1 AND 5),
-    overall REAL NOT NULL,
+    overall DOUBLE PRECISION NOT NULL,
     comment TEXT,
     status TEXT NOT NULL DEFAULT 'PUBLISHED' CHECK (status IN ('PUBLISHED', 'HIDDEN')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
