@@ -174,6 +174,23 @@ function seedBody(pwHash: string): void {
     ["01000000007", "منى عادل", "تشطيب", 4, 80, "DAILY", "القاهرة", "شبرا", "SOON", 4.2, 9, 0, [], "تشطيب,تعبئة وتغليف"],
     ["01000000008", "عم رجب الفخراني", "تجميع خط الإنتاج", 18, 140, "DAILY", "الغربية", "المحلة الكبرى", "AVAILABLE", 4.6, 52, 1, ["خط تجميع 40 محطة"], "تجميع خط الإنتاج,مشغل خط"],
     ["01000000009", "نورهان جمال", "تصنيع عينات", 5, 110, "PIECE", "القاهرة", "المعادي", "AVAILABLE", 4.4, 12, 0, [], "تصنيع عينات,باترون"],
+    // دفعة موسّعة — تُظهر تصفيح القوائم والفلاتر بجدية (24 عاملاً)
+    ["01000000012", "محمد عبد الحميد", "خياطة ماكينة", 6, 130, "DAILY", "القاهرة", "المرغني", "AVAILABLE", 4.3, 14, 0, ["ماكينة خياطة مستقيمة Juki"], "خياطة ماكينة,كبس وكوي"],
+    ["01000000013", "سعاد محمود", "خياطة يدوي", 10, 95, "DAILY", "الجيزة", "فيصل", "BUSY", 4.6, 21, 1, [], "خياطة يدوي,تشطيب"],
+    ["01000000014", "عبد الرحمن قنديل", "مشغل خط", 12, 210, "FULL_TIME", "الإسكندرية", "العجمي", "AVAILABLE", 4.5, 17, 1, ["ماكينة ستريت 3 إبر"], "مشغل خط,تجميع خط الإنتاج"],
+    ["01000000015", "هدى الشربيني", "فحص جودة", 7, 165, "DAILY", "القاهرة", "العباسية", "AVAILABLE", 4.8, 29, 1, [], "فحص جودة,تشطيب"],
+    ["01000000016", "محمود سيد", "كبس وكوي", 9, 110, "DAILY", "القاهرة", "شبرا", "AVAILABLE", 4.1, 11, 0, ["مكبس بخار صناعي"], "كبس وكوي"],
+    ["01000000017", "إيمان فتحي", "تطريز", 5, 85, "DAILY", "الجيزة", "الهرم", "SOON", 4.4, 16, 0, ["ماكينة تطريز 6 رؤوس"], "تطريز,خياطة يدوي"],
+    ["01000000018", "رجائي فهمي", "فني تفصيل", 14, 240, "PIECE", "الدقهلية", "ميت غمر", "AVAILABLE", 4.9, 38, 1, [], "فني تفصيل,باترون"],
+    ["01000000019", "نشوى عبد الغني", "تعبئة وتغليف", 3, 70, "DAILY", "الشرقية", "العاشر من رمضان", "AVAILABLE", 4.0, 8, 0, [], "تعبئة وتغليف,تشطيب"],
+    ["01000000020", "عصام زكي", "تريكو", 11, 125, "FULL_TIME", "الغربية", "المحلة الكبرى", "BUSY", 4.7, 25, 1, ["ماكينة راشيل دائرية"], "تريكو,تجميع خط الإنتاج"],
+    ["01000000021", "عبد الله الشوربجي", "تصنيع عينات", 8, 300, "PIECE", "القاهرة", "المعادي", "AVAILABLE", 4.6, 19, 1, [], "تصنيع عينات,باترون"],
+    ["01000000022", "فريدة علام", "خياطة ماكينة", 2, 100, "DAILY", "الإسكندرية", "سيدي جابر", "SOON", 4.2, 6, 0, [], "خياطة ماكينة,تشطيب"],
+    ["01000000023", "سيد فرغلي", "صيانة ماكينات", 16, 280, "DAILY", "القليوبية", "شبين القناطر", "AVAILABLE", 4.9, 44, 1, [], "صيانة ماكينات,فحص جودة"],
+    ["01000000024", "كريمة دسوقي", "قص", 5, 120, "PIECE", "البحيرة", "كفر الدوار", "AVAILABLE", 4.5, 13, 0, ["ماكينة قص CL"], "قص,فحص جودة"],
+    ["01000000025", "طارق أبو العلا", "تجميع خط الإنتاج", 9, 175, "FULL_TIME", "الشرقية", "بلبيس", "AVAILABLE", 4.4, 22, 0, [], "تجميع خط الإنتاج,مشغل خط"],
+    ["01000000026", "ياسمين صابر", "تشطيب", 4, 75, "DAILY", "القاهرة", "الزيتون", "AVAILABLE", 4.3, 9, 0, [], "تشطيب,تعبئة وتغليف"],
+    ["01000000027", "رجب عبد العال", "خياطة يدوي", 20, 130, "PIECE", "المنوفية", "شبين الكوم", "BUSY", 4.8, 33, 1, [], "خياطة يدوي,فني تفصيل"],
   ] as any[][];
 
   const workerIds: Record<string, string> = {};
@@ -320,6 +337,34 @@ function seedBody(pwHash: string): void {
     capacity_product: "تريكو قطن", priceMin: 18, priceMax: 30,
   });
 
+  // دفعة موسّعة — ورشتان إضافيتان لنفس المالك (تعدد المنشآت 3.5) ليختبر دليل الورش
+  const workshop3 = mkOrg("ورشة العبور للجينز", "WORKSHOP",
+    "ورشة جينز وبنطلونات — 14 ماكينة، غسيل وتشطيب نهائي.", "القليوبية", "العبور", "BASIC", "PENDING");
+  const workshop4 = mkOrg("ورشة الأمانة للتطريز", "WORKSHOP",
+    "ورشة تطريز كمبيوتر — 6 رؤوس، تطريز على الجاهز.", "الإسكندرية", "العصافرة", "BASIC", "PENDING");
+  mkMember(workshop3, workshopOwner, "OWNER", 1);
+  mkMember(workshop4, workshopOwner, "OWNER", 1);
+  mkSubscription(workshop3, "STARTER");
+  mkSubscription(workshop4, "STARTER");
+  mkWorkshop(workshop3, {
+    about: "تفصيل جينز وبنطلونات قماش ثقيل — درزات مقوّاة وتشطيب غسيل.",
+    gov: "القليوبية", city: "العبور", address: "مدينة العبور الصناعية — مبنى 12", machines: 14, workers: 7,
+    capacity: 900, minQty: 150, lead: 8, accepting: 1, rating: 4.5, ratingCount: 18,
+    machines_list: [["ماكينة خياطة مستقيمة", "Juki DDL-9000", 10], ["أوفرلوك 5 خيوط", "Siruba", 3], ["مكبس بخار", "بالني", 1]],
+    specialties: ["خياطة ماكينة", "كبس وكوي", "تشطيب"],
+    products: ["جينز", "بنطلونات قماش"],
+    capacity_product: "بنطلون جينز", priceMin: 65, priceMax: 95,
+  });
+  mkWorkshop(workshop4, {
+    about: "تطريز كمبيوتر على الجاهز — شعارات وأسماء وتطريز فانتازي.",
+    gov: "الإسكندرية", city: "العصافرة", address: "العصافرة — شارع النصر", machines: 9, workers: 5,
+    capacity: 700, minQty: 100, lead: 12, accepting: 0, rating: 4.2, ratingCount: 7,
+    machines_list: [["ماكينة تطريز 6 رؤوس", "Ricoma", 2], ["ماكينة تطريز رأس واحد", "Brother", 4], ["كبس", "بالني", 3]],
+    specialties: ["تطريز", "خياطة يدوي"],
+    products: ["تطريز شعارات", "تطريز أسماء"],
+    capacity_product: "قطعة مطرزة", priceMin: 9, priceMax: 22,
+  });
+
   // ====== الخدمات المستقلة (3.4) ======
   const svcTypes: [string, string, number, string, number][] = [
     ["PATTERN", "إعداد باترونات تفصيل رقمية ويدوية", 350, "باترون", 3],
@@ -327,6 +372,9 @@ function seedBody(pwHash: string): void {
     ["EMBROIDERY", "تطريز كمبيوتر على الملابس الجاهزة", 12, "قطعة", 5],
     ["SAMPLING", "تصنيع عينات قبل الإنتاج", 250, "عينة", 6],
     ["MAINTENANCE", "صيانة وقائية للماكينات الصناعية", 400, "زيارة", 2],
+    ["FINISHING", "كي وتشطيب نهائي وتغليف", 3, "قطعة", 2],
+    ["TECHNICAL", "دراسة فنية وجدولة خطوط إنتاج", 1200, "دراسة", 5],
+    ["OTHER", "استشارات تنظيم المصانع وتوفير الوقت الضائع", 900, "جلسة", 1],
   ];
   for (const [type, title, price, unit, days] of svcTypes) {
     run(
@@ -381,6 +429,57 @@ function seedBody(pwHash: string): void {
     status: "PUBLISHED", views: 61,
   });
 
+  // دفعة موسّعة — وظائف عبر منشآت ومحافظات مختلفة (12 إعلاناً منشوراً)
+  const job5 = mkJob(factory1, {
+    title: "مشرف خط إنتاج تيشيرت", specialty: "مشغل خط", skills: "مشغل خط,تجميع خط الإنتاج,فحص جودة",
+    etype: "FULL_TIME", headcount: 2, gov: "القاهرة", city: "مدينة نصر", exp: 5, wage: 8500,
+    wtype: "FULL_TIME", hours: 8, start: nowPlusDays(25).slice(0, 10), conditions: "تأمين اجتماعي — بدلة عمل",
+    status: "PUBLISHED", views: 210,
+    requirements: ["خبرة إدارة فريق لا يقل عن 12 عاملاً", "إلمام بجداول المقاسات"],
+  });
+  const job6 = mkJob(factory1, {
+    title: "عامل تعبئة وتغليف — دوام جزئي", specialty: "تعبئة وتغليف", skills: "تعبئة وتغليف,تشطيب",
+    etype: "PART_TIME", headcount: 4, gov: "القاهرة", city: "مدينة نصر", exp: 0, wage: 3000,
+    wtype: "PART_TIME", hours: 4, start: nowPlusDays(10).slice(0, 10), conditions: "دوام مسائي 4 ساعات",
+    status: "PUBLISHED", views: 175,
+  });
+  const job7 = mkJob(factory2, {
+    title: "مشغلة ماكينة راشيل — تريكو", specialty: "خياطة ماكينة", skills: "تريكو,خياطة ماكينة",
+    etype: "FULL_TIME", headcount: 3, gov: "الدقهلية", city: "المنصورة", exp: 2, wage: 5500,
+    wtype: "FULL_TIME", hours: 8, start: nowPlusDays(12).slice(0, 10), conditions: "انتقال من السكن",
+    status: "PUBLISHED", views: 143,
+  });
+  const job8 = mkJob(factory2, {
+    title: "فاحص جودة ألبسة داخلية", specialty: "فحص جودة", skills: "فحص جودة,تشطيب",
+    etype: "FULL_TIME", headcount: 1, gov: "الدقهلية", city: "المنصورة", exp: 3, wage: 7000,
+    wtype: "FULL_TIME", hours: 8, start: nowPlusDays(18).slice(0, 10), conditions: "مكافأة جودة شهرية",
+    status: "PUBLISHED", views: 98,
+  });
+  const job9 = mkJob(brand1, {
+    title: "صنايعية خياطة يدوي — فساتين راقية", specialty: "خياطة يدوي", skills: "خياطة يدوي,تشطيب",
+    etype: "PIECE", headcount: 4, gov: "القاهرة", city: "المعادي", exp: 3, wage: 15,
+    wtype: "PIECE", hours: 0, start: null, conditions: "الحساب أسبوعياً بالقطعة السليمة",
+    status: "PUBLISHED", views: 256,
+  });
+  const job10 = mkJob(brand1, {
+    title: "فني باترون — علامة نسائية", specialty: "باترون", skills: "باترون,تصنيع عينات",
+    etype: "PART_TIME", headcount: 1, gov: "القاهرة", city: "المعادي", exp: 6, wage: 9000,
+    wtype: "PART_TIME", hours: 5, start: nowPlusDays(30).slice(0, 10), conditions: "مرونة الحضور مرتين أسبوعياً",
+    status: "PUBLISHED", views: 87,
+  });
+  const job11 = mkJob(services1, {
+    title: "مساعد فني تطريز كمبيوتر", specialty: "تطريز", skills: "تطريز",
+    etype: "TEMPORARY", headcount: 2, gov: "القاهرة", city: "العتبكة", exp: 1, wage: 5000,
+    wtype: "TEMPORARY", hours: 8, start: nowPlusDays(7).slice(0, 10), conditions: "مهمة موسمية 3 أشهر",
+    status: "PUBLISHED", views: 64,
+  });
+  const job12 = mkJob(services1, {
+    title: "فني صيانة ميداني — ماكينات خياطة", specialty: "صيانة ماكينات", skills: "صيانة ماكينات",
+    etype: "DAILY", headcount: 1, gov: "القاهرة", city: "العتبكة", exp: 4, wage: 200,
+    wtype: "DAILY", hours: 8, start: nowPlusDays(3).slice(0, 10), conditions: "يومية + بدل مواصلات",
+    status: "PUBLISHED", views: 51,
+  });
+
   // تقديمات من عمال العرض
   const apply = (jobId: string, workerPhone: string, note: string, wage: number | null, status: string) => {
     run(
@@ -393,6 +492,18 @@ function seedBody(pwHash: string): void {
   apply(job1, "01000000007", "دقة تشطيب عالية وخبرة تغليف.", 6200, "SENT");
   apply(job2, "01000000007", "متفرغة للتشطيب اليومي.", 180, "SENT");
   apply(job3, "01000000004", "قص آلي + يدوي بدقة عالية.", 4, "VIEWED");
+  // تقديمات على الوظائف الموسّعة — أرقام واقعية بلا صفوف صفرية
+  apply(job5, "01000000014", "تشغيل خط 3 سنوات — إدارة 15 عاملاً.", 8500, "SENT");
+  apply(job5, "01000000025", "مشغل خط مُدرّب — التزام مواعيد.", 8200, "SENT");
+  apply(job6, "01000000019", "خبرة تغليف بالماكينة واليد.", 3000, "SENT");
+  apply(job6, "01000000026", "تشطيب + تغليف — متاحة مسائياً.", 3000, "SENT");
+  apply(job7, "01000000020", "راشيل دائري — 11 سنة بالمحلة.", 5500, "SENT");
+  apply(job7, "01000000022", "أتعلم سريعاً — خبرة سنتين سيدي جابر.", 5200, "SENT");
+  apply(job8, "01000000015", "فاحصة جودة AQL — 7 سنوات.", 7000, "SENT");
+  apply(job9, "01000000013", "خياطة يدوية فاخرة — فساتين زفاف سابقاً.", 16, "SENT");
+  apply(job9, "01000000027", "يد حرة — تجاوز على الأتوال رقيق.", 15, "SENT");
+  apply(job10, "01000000021", "باترونات ماركات — عينات سابقة كاملة.", 9000, "SENT");
+  apply(job12, "01000000023", "صيانة كل الماركات — زيارات ميدانية.", 200, "SENT");
   run(`UPDATE jobs SET applications_count = (SELECT COUNT(*) FROM job_applications WHERE job_id = jobs.id) WHERE is_demo = 1`);
 
   // ====== طلبية إنتاج + عروض ======
@@ -423,6 +534,45 @@ function seedBody(pwHash: string): void {
     `INSERT INTO production_bids (id, order_id, bidder_organization_id, unit_price, total_price, duration_days, monthly_capacity, conditions, notes, status, created_at)
      VALUES (?, ?, ?, 24.8, 124000, 45, 90000, 'دفعة مقدمة 40% — التسليم على مراحل', 'طاقة أكبر ومدة أطول.', 'SUBMITTED', ?)`,
     bid2, order1, workshop2, t
+  );
+
+  // طلبيات موسّعة — من مصنع الدلتا وعلامة Layali (RECEIVING_OFFERS فتظهر علناً)
+  const order2 = randomUUID();
+  run(
+    `INSERT INTO production_orders (id, organization_id, product_type, quantity, design_url, specs, materials, target_price,
+      currency, deadline, quality_terms, delivery_location, status, is_demo, created_at, updated_at)
+     VALUES (?, ?, 'ألبسة داخلية أطفال تريكو — طقم قطن 100%', 8000, 'https://images.khayt.demo/design-kids.png',
+       ?, ?, 96000, 'EGP', ?, 'فحص جودة عينات من كل دفعة — مطابقة أوزان القماش — تغليف أزواج',
+       'مصنع الدلتا — المنصورة', 'RECEIVING_OFFERS', 1, ?, ?)`,
+    order2, factory2,
+    "قماش تريكو قطن 180 جرام — طقم قميص + شورت — 4 مقاسات أطفال (2-10 سنوات) — طباعة/تطريز اسم اختياري",
+    "قماش تريكو مخيط + خيوط + مطاط وسط + تغليف أزواج", nowPlusDays(30).slice(0, 10), t, t
+  );
+  run(`INSERT INTO production_specs (order_id, spec_key, spec_value) VALUES (?, 'القماش', 'تريكو قطن 180 جرام')`, order2);
+  run(`INSERT INTO production_specs (order_id, spec_key, spec_value) VALUES (?, 'المقاسات', 'أطفال 2-10 سنوات — 4 مقاسات × 2000')`, order2);
+  run(
+    `INSERT INTO production_bids (id, order_id, bidder_organization_id, unit_price, total_price, duration_days, monthly_capacity, conditions, notes, status, created_at)
+     VALUES (?, ?, ?, 11, 88000, 40, 60000, 'دفعة مقدمة 30% — فحص قبل الشحن', 'خبرة ألبسة داخلية أطفال 6 سنوات.', 'SUBMITTED', ?)`,
+    randomUUID(), order2, workshop2, t
+  );
+
+  const order3 = randomUUID();
+  run(
+    `INSERT INTO production_orders (id, organization_id, product_type, quantity, design_url, specs, materials, target_price,
+      currency, deadline, quality_terms, delivery_location, status, is_demo, created_at, updated_at)
+     VALUES (?, ?, 'فستان صيفي نسائي — قصة واسعة كريب', 1200, 'https://images.khayt.demo/design-dress.png',
+       ?, ?, 42000, 'EGP', ?, 'فحص 5% عشوائي — درزات مخفية — كي وتغليف فردي بالعلبة',
+       'معرض Layali — المعادي', 'RECEIVING_OFFERS', 1, ?, ?)`,
+    order3, brand1,
+    "كريب مطاطي — قصة واسعة بطية — 4 مقاسات (S-XL) — 300 قطعة لكل مقاس — ألوان 3 أساسية",
+    "قماش كريب + بطانة خفيفة + أستيك خصر + خيوط", nowPlusDays(25).slice(0, 10), t, t
+  );
+  run(`INSERT INTO production_specs (order_id, spec_key, spec_value) VALUES (?, 'القماش', 'كريب مطاطي 140 جرام')`, order3);
+  run(`INSERT INTO production_specs (order_id, spec_key, spec_value) VALUES (?, 'التشطيب', 'كي وتغليف فردي بالعلبة')`, order3);
+  run(
+    `INSERT INTO production_bids (id, order_id, bidder_organization_id, unit_price, total_price, duration_days, monthly_capacity, conditions, notes, status, created_at)
+     VALUES (?, ?, ?, 34, 40800, 21, 22000, 'دفعة مقدمة 25% — عينة موافقة قبل الإنتاج', 'تفصيل نسائي بجودة ماركات سابقاً.', 'SUBMITTED', ?)`,
+    randomUUID(), order3, workshop3, t
   );
 
   // ====== المراسلات: قصة محاسبية متسقة ======

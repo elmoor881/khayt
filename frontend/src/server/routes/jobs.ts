@@ -123,7 +123,7 @@ export const jobsRoutes: RouteDef[] = [
         : null;
       return json({
         job: {
-          ...jobCard(j), conditions: j.conditions, specialty: j.specialty_name,
+          ...jobCard(j), created_at: j.created_at, conditions: j.conditions, specialty: j.specialty_name,
           org_description: j.org_description, requirements: requirements.map((r: any) => r.requirement),
           my_application: myApplication,
         },

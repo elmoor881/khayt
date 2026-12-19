@@ -1,6 +1,6 @@
 {
   "name": "khayt-frontend",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "KHAYT - خيط | سوق صناعة الملابس والخياطة في مصر — الواجهة الأمامية (Next.js)",
   "scripts": {
