@@ -6,6 +6,7 @@ import { PublicShell } from "@/components/shells";
 import { Badge, ErrorNote, Money, Spinner, STATUS_AR, StatusBadge, Modal, Toast } from "@/components/ui";
 import { api, fmtDate, timeAgo } from "@/lib/client";
 import { useSession } from "@/components/session";
+import { GalleryGrid } from "@/components/uploads";
 
 export default function ProductionOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -68,7 +69,16 @@ export default function ProductionOrderPage() {
             <Cell label="الوقت المنشور" value={timeAgo(o.created_at as string)} />
           </div>
 
-          {o.design_url && (
+          {!!o.images?.length && (
+            <div className="mt-5">
+              <h2 className="font-bold text-[#0e2035]">صور التصميم والموديل</h2>
+              <div className="mt-2">
+                <GalleryGrid images={o.images} cols={4} />
+              </div>
+            </div>
+          )}
+
+          {o.design_url && !o.images?.length && (
             <a href={o.design_url} target="_blank" rel="noopener noreferrer" className="kh-btn kh-btn-outline text-xs mt-4">عرض صورة التصميم (رابط خارجي)</a>
           )}
 

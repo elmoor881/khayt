@@ -5,6 +5,7 @@ import { WorkshopCard } from "@/components/cards";
 import { PageHeader, Spinner, ErrorNote, EmptyState, Modal, Toast, Badge } from "@/components/ui";
 import { api } from "@/lib/client";
 import { useSession } from "@/components/session";
+import { GalleryGrid, ImageUploader, UploadedImageMeta } from "@/components/uploads";
 
 export default function EmployerWorkshops() {
   const { user, memberships } = useSession();
@@ -17,6 +18,7 @@ export default function EmployerWorkshops() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<any>({ about: "", machines_count: 0, workers_count: 0, capacity_per_day: 0, min_order_qty: 1, lead_time_days: 7, accepting_orders: true, specialties: "", machinesList: "" });
+  const [gallery, setGallery] = useState<UploadedImageMeta[]>([]);
 
   const activeOrg = memberships.find((m) => m.organization_id === user?.active_org_id);
   const isWorkshop = activeOrg?.org_type === "WORKSHOP";
@@ -37,6 +39,23 @@ export default function EmployerWorkshops() {
       api.get(`/workshops/current`).then((d: any) => setMyWorkshop(d.workshop)).catch(() => {});
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // معرض أعمال الورشة: يُحمّل مع ملف الورشة ويُحدّث بعد كل رفع/حذف
+  const reloadGallery = (wid: string) => {
+    api.get(`/images?context=WORKSHOP_GALLERY&ref_id=${wid}`).then((d: any) => setGallery(d.images || [])).catch(() => setGallery([]));
+  };
+  useEffect(() => {
+    if (isWorkshop && myWorkshop?.id) reloadGallery(myWorkshop.id);
+  }, [isWorkshop, myWorkshop?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const deleteGalleryImage = async (imgId: string) => {
+    try {
+      await api.del(`/images/${imgId}`);
+      setGallery((g) => g.filter((im) => im.id !== imgId));
+    } catch (e: any) {
+      setMsg(e.message);
+    }
+  };
 
   const saveWorkshop = async () => {
     setBusy(true); setMsg("");
@@ -92,6 +111,23 @@ export default function EmployerWorkshops() {
           <div className="bg-white/55 border border-white/70 rounded-[14px] p-3"><Badge tone={myWorkshop.accepting_orders ? "green" : "slate"}>{myWorkshop.accepting_orders ? "تستقبل طلبيات" : "مغلقة"}</Badge></div>
         </div>
       )}
+      {isWorkshop && myWorkshop && (
+        <div className="kh-card p-5 mb-5">
+          <h2 className="font-bold text-[#0e2035] mb-1">معرض أعمال الورشة</h2>
+          <p className="text-xs text-slate-400 mb-3 leading-relaxed">صور قطعك المكتملة وجودة التشطيب — أول ما يراه المصنع قبل عرض السعر.</p>
+          <ImageUploader
+            context="WORKSHOP_GALLERY"
+            refId={myWorkshop.id}
+            onUploaded={() => reloadGallery(myWorkshop.id)}
+            label="اسحب صور أعمال الورشة هنا أو اضغط للاختيار"
+            compact
+          />
+          <div className="mt-4">
+            <GalleryGrid images={gallery} onDelete={deleteGalleryImage} emptyText="لا صور بعد — ارفع أعمالك ليقارنها المصنع مع عروض الورش الأخرى." />
+          </div>
+        </div>
+      )}
+
       {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}
 
       <div className="kh-card p-3 grid gap-2 md:grid-cols-5 items-end">

@@ -6,15 +6,18 @@ import { PublicShell } from "@/components/shells";
 import { Badge, ErrorNote, RatingStars, Spinner } from "@/components/ui";
 import { api, fmtDate } from "@/lib/client";
 import { useSession } from "@/components/session";
+import { GalleryGrid } from "@/components/uploads";
 
 export default function WorkshopDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useSession();
   const [w, setW] = useState<any>(null);
   const [error, setError] = useState("");
+  const [gallery, setGallery] = useState<any[]>([]);
 
   useEffect(() => {
     api.get(`/workshops/${id}`).then((d: any) => setW(d.workshop)).catch((e: any) => setError(e.message));
+    api.get(`/images?context=WORKSHOP_GALLERY&ref_id=${id}`).then((d: any) => setGallery(d.images || [])).catch(() => {});
   }, [id]);
 
   if (error) return <PublicShell><ErrorNote message={error} /></PublicShell>;
@@ -38,6 +41,15 @@ export default function WorkshopDetailPage() {
           </div>
 
           {w.about && <p className="text-sm text-slate-600 leading-relaxed mt-4">{w.about}</p>}
+
+          {!!gallery.length && (
+            <div className="mt-5">
+              <h2 className="font-bold text-[#0e2035]">معرض أعمال الورشة</h2>
+              <div className="mt-2">
+                <GalleryGrid images={gallery} cols={4} />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-5 text-center">
             <Metric value={w.machines_count} label="ماكينة" />

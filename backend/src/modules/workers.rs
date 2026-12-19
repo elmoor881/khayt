@@ -1,7 +1,8 @@
 // وحدة العمال: البحث الحتمي (4.2) — درجة مطابقة بلا ذكاء اصطناعي + الملفات
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
-use axum::routing::get;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, put, post, delete};
 use axum::{Json as JsonRes, Router};
 use serde_json::{json, Value};
 
@@ -13,6 +14,9 @@ pub fn router() -> Router<SharedState> {
     Router::new()
         .route("/workers/search", get(search))
         .route("/workers/{id}", get(profile))
+        .route("/worker/profile", put(update_profile))
+        .route("/worker/portfolio", post(add_portfolio))
+        .route("/worker/portfolio/{id}", delete(delete_portfolio))
 }
 
 // الأوزان القابلة للضبط من system_settings (4.2) — ترتيب حتمي بالكامل
@@ -154,20 +158,127 @@ async fn profile(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -
     let reviews: Vec<(f64, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
         "SELECT overall, comment, created_at FROM reviews WHERE reviewee_worker_id = $1 AND status = 'PUBLISHED' ORDER BY created_at DESC LIMIT 10",
     ).bind(id).fetch_all(&state.db).await?;
+    // العقد الموحد مع طبقة المعاينة: الحقول أعلى المستوى + معرض الأعمال والخبرات
+    let portfolio: Vec<(uuid::Uuid, String, String, Option<String>, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT id, title, image_url, description, tags, created_at FROM worker_portfolio WHERE worker_user_id = $1 ORDER BY created_at DESC",
+    ).bind(id).fetch_all(&state.db).await?;
+    let experience: Vec<(i32, String, Option<String>, f64, Option<String>)> = sqlx::query_as(
+        "SELECT id, org_name, position, years, description FROM worker_experience WHERE worker_user_id = $1 ORDER BY years DESC",
+    ).bind(id).fetch_all(&state.db).await?;
     Ok(JsonRes(json!({
-        "worker": {
-            "user_id": r.id, "full_name": r.full_name, "headline": r.headline,
-            "specialty": r.specialty_name, "specialty_id": r.specialty_id,
-            "experience_years": r.experience_years, "expected_wage": r.expected_wage, "wage_type": r.wage_type,
-            "governorate": r.governorate_name, "city": r.city, "availability": r.availability,
-            "machine_types": r.machine_types, "skills": r.skills,
-            "rating_avg": r.rating_avg.unwrap_or(0.0), "rating_count": r.rating_count.unwrap_or(0),
-            "verified": r.verified.unwrap_or(false),
-        },
+        "user_id": r.id, "full_name": r.full_name, "headline": r.headline,
+        "specialty": r.specialty_name, "specialty_id": r.specialty_id,
+        "experience_years": r.experience_years, "expected_wage": r.expected_wage, "wage_type": r.wage_type,
+        "governorate": r.governorate_name, "city": r.city, "availability": r.availability,
+        "machine_types": r.machine_types, "skills": r.skills,
+        "rating_avg": r.rating_avg.unwrap_or(0.0), "rating_count": r.rating_count.unwrap_or(0),
+        "verified": r.verified.unwrap_or(false),
+        "portfolio": portfolio.into_iter().map(|(pid, title, url, desc, tags, t)| json!({
+            "id": pid, "title": title, "image_url": url, "description": desc, "tags": tags, "created_at": t.to_rfc3339(),
+        })).collect::<Vec<_>>(),
+        "experience": experience.into_iter().map(|(eid, org, position, years, desc)| json!({
+            "id": eid, "org_name": org, "position": position, "years": years, "description": desc,
+        })).collect::<Vec<_>>(),
         "reviews": reviews.into_iter().map(|(o, c, t)| json!({
             "overall": o, "comment": c, "created_at": t.to_rfc3339(),
         })).collect::<Vec<_>>(),
     })))
+}
+
+// ====== تحديث ملف العامل (توحيد العقد مع طبقة المعاينة) ======
+async fn update_profile(State(state): State<SharedState>, headers: HeaderMap, axum::Json(body): axum::Json<Value>) -> AppResult<JsonRes<Value>> {
+    crate::modules::auth::guard(&axum::http::Method::PUT, "/api/v1/worker/profile", &headers)?;
+    let user = require_user(&state.db, &headers).await?;
+    if user.user_type != "WORKER" {
+        return Err(AppError::Forbidden("هذه الواجهة مخصصة لحسابات العمال.".into()));
+    }
+    let existing: Option<(i32,)> = sqlx::query_as("SELECT specialty_id FROM worker_profiles WHERE user_id = $1")
+        .bind(user.id).fetch_optional(&state.db).await?;
+    let (existing_spec,) = existing.ok_or_else(|| AppError::NotFound("الملف المهني غير موجود.".into()))?;
+
+    let s = |k: &str| body.get(k).and_then(|v| v.as_str()).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let specialty_id = body.get("specialty_id").and_then(|v| v.as_i64()).map(|v| v as i32).unwrap_or(existing_spec);
+    let spec: Option<(i32,)> = sqlx::query_as("SELECT id FROM specialties WHERE id = $1").bind(specialty_id).fetch_optional(&state.db).await?;
+    if spec.is_none() {
+        return Err(AppError::Unprocessable("التخصص غير معروف.".into()));
+    }
+    let experience_years = body.get("experience_years").and_then(|v| v.as_i64()).map(|v| v.clamp(0, 60) as i32).unwrap_or(0);
+    let expected_wage = body.get("expected_wage").and_then(|v| v.as_f64());
+    let accepting = body.get("accepting_offers").and_then(|v| v.as_bool()).unwrap_or(true);
+
+    sqlx::query(
+        "UPDATE worker_profiles SET headline = $1, specialty_id = $2, bio = $3, experience_years = $4, expected_wage = $5,
+            wage_type = $6, governorate_id = $7, city = $8, machine_types = $9, availability = $10, accepting_offers = $11, updated_at = now()
+         WHERE user_id = $12",
+    )
+    .bind(s("headline"))
+    .bind(specialty_id)
+    .bind(s("bio"))
+    .bind(experience_years)
+    .bind(expected_wage)
+    .bind(s("wage_type").map(|v| v.to_uppercase()))
+    .bind(body.get("governorate_id").and_then(|v| v.as_i64()).map(|v| v as i32))
+    .bind(s("city"))
+    .bind(s("machine_types"))
+    .bind(s("availability").unwrap_or_else(|| "AVAILABLE".into()))
+    .bind(accepting)
+    .bind(user.id)
+    .execute(&state.db).await?;
+
+    if let Some(skills) = body.get("skills").and_then(|v| v.as_array()) {
+        sqlx::query("DELETE FROM worker_skills WHERE worker_user_id = $1").bind(user.id).execute(&state.db).await?;
+        for sk in skills.iter().take(20) {
+            if let Some(name) = sk.as_str().map(|v| v.trim()).filter(|v| !v.is_empty()) {
+                sqlx::query("INSERT INTO worker_skills (worker_user_id, skill, level) VALUES ($1, $2, 3)")
+                    .bind(user.id).bind(name.chars().take(80).collect::<String>())
+                    .execute(&state.db).await?;
+            }
+        }
+    }
+    if let Some(name) = body.get("full_name").and_then(|v| v.as_str()).map(|v| v.trim()).filter(|v| v.len() >= 3) {
+        sqlx::query("UPDATE users SET full_name = $1 WHERE id = $2").bind(name).bind(user.id).execute(&state.db).await?;
+    }
+    Ok(JsonRes(json!({ "updated": true })))
+}
+
+// ====== إضافة بند معرض أعمال ======
+async fn add_portfolio(State(state): State<SharedState>, headers: HeaderMap, axum::Json(body): axum::Json<Value>) -> AppResult<Response> {
+    crate::modules::auth::guard(&axum::http::Method::POST, "/api/v1/worker/portfolio", &headers)?;
+    let user = require_user(&state.db, &headers).await?;
+    if user.user_type != "WORKER" {
+        return Err(AppError::Forbidden("هذه الواجهة مخصصة لحسابات العمال.".into()));
+    }
+    let title = body.get("title").and_then(|v| v.as_str()).map(|v| v.trim()).filter(|v| !v.is_empty())
+        .ok_or_else(|| AppError::Unprocessable("العنوان مطلوب.".into()))?;
+    let image_url = body.get("image_url").and_then(|v| v.as_str()).map(|v| v.trim()).filter(|v| !v.is_empty())
+        .ok_or_else(|| AppError::Unprocessable("رابط الصورة مطلوب.".into()))?;
+    let id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO worker_portfolio (id, worker_user_id, title, image_url, description, tags, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now())",
+    )
+    .bind(id).bind(user.id)
+    .bind(title.chars().take(200).collect::<String>())
+    .bind(image_url.chars().take(500).collect::<String>())
+    .bind(body.get("description").and_then(|v| v.as_str()).map(|v| v.chars().take(2000).collect::<String>()))
+    .bind(body.get("tags").and_then(|v| v.as_str()).map(|v| v.chars().take(300).collect::<String>()))
+    .execute(&state.db).await?;
+    Ok((axum::http::StatusCode::CREATED, JsonRes(json!({ "id": id }))).into_response())
+}
+
+// ====== حذف بند معرض أعمال ======
+async fn delete_portfolio(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
+    crate::modules::auth::guard(&axum::http::Method::DELETE, &format!("/api/v1/worker/portfolio/{id}"), &headers)?;
+    let user = require_user(&state.db, &headers).await?;
+    if user.user_type != "WORKER" {
+        return Err(AppError::Forbidden("هذه الواجهة مخصصة لحسابات العمال.".into()));
+    }
+    let n = sqlx::query("DELETE FROM worker_portfolio WHERE id = $1 AND worker_user_id = $2")
+        .bind(id).bind(user.id).execute(&state.db).await?;
+    if n.rows_affected() == 0 {
+        return Err(AppError::NotFound("العنصر غير موجود.".into()));
+    }
+    Ok(JsonRes(json!({ "deleted": true })))
 }
 
 // حماية الاستيراد غير المستخدم (headers تُمرر عند الحاجة لاحقاً)

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { PublicShell } from "@/components/shells";
 
 export const metadata = { title: "عن KHAYT" };
@@ -7,6 +8,18 @@ export default function AboutPage() {
     <PublicShell>
       <div className="max-w-3xl mx-auto px-4 py-12">
         <h1 className="kh-section-title text-[1.6rem] md:text-[1.8rem]">عن KHAYT — خيط</h1>
+        <figure className="mt-6 rounded-2xl overflow-hidden ring-1 ring-slate-200 shadow-[0_18px_44px_rgba(14,32,53,0.16)]">
+          <Image
+            src="/brand/hero-banner.png"
+            alt="شعار KHAYT — خيط: الحقيبة والإبرة وخيط التيل مع الاسم بالعربية والإنجليزية"
+            width={1275}
+            height={414}
+            sizes="(max-width: 768px) 100vw, 768px"
+            style={{ width: "100%", height: "auto" }}
+            priority
+          />
+          <figcaption className="bg-[#0e2035]/[0.03] text-center text-[0.72rem] text-slate-500 py-2 px-3">الهوية الرسمية لخيط — الحقيبة وخيط الإبرة: رمز الصنعة المتصلة</figcaption>
+        </figure>
         <div className="grid gap-6 mt-6 text-slate-700 leading-relaxed text-[0.88rem]">
           <p>
             <b>خيط</b> منصة رقمية متخصصة لقطاع صناعة الملابس والخياطة في مصر. ليست موقع وظائف تقليدياً، بل سوق متكامل لإدارة <b>فرص العمل والتعاقدات والطلبيات الإنتاجية</b> بين كل أطراف الصناعة.

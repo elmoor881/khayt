@@ -66,6 +66,29 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     .bind(body.get("delivery_location").and_then(|v| v.as_str()))
     .bind(status)
     .execute(&state.db).await?;
+
+    // ====== ربط صور التصميم المرفوعة مسبقاً بالطلبية الجديدة (5.6) ======
+    let design_url_provided = body.get("design_url").and_then(|v| v.as_str()).is_some();
+    let mut first_image_url: Option<String> = None;
+    if let Some(ids) = body.get("image_ids").and_then(|v| v.as_array()) {
+        for raw in ids.iter().take(8) {
+            let Some(img_id) = raw.as_str().and_then(|s| uuid::Uuid::parse_str(s).ok()) else { continue };
+            // تُقبل فقط صور منشأة صاحبة الطلبية غير مرتبطة بعد — فصل صارم بين المنشآت
+            let n = sqlx::query(
+                "UPDATE uploaded_images SET ref_id = $1 WHERE id = $2 AND owner_org_id = $3 AND context = 'PRODUCTION_ORDER' AND ref_id IS NULL AND status = 'ACTIVE'",
+            )
+            .bind(id).bind(img_id).bind(ctx.org_id)
+            .execute(&state.db).await?;
+            if n.rows_affected() > 0 && first_image_url.is_none() {
+                first_image_url = Some(format!("/api/v1/images/{img_id}"));
+            }
+        }
+        if let Some(url) = first_image_url.filter(|_| !design_url_provided) {
+            sqlx::query("UPDATE production_orders SET design_url = $1 WHERE id = $2")
+                .bind(&url).bind(id)
+                .execute(&state.db).await?;
+        }
+    }
     Ok((StatusCode::CREATED, JsonRes(json!({ "order": { "id": id, "status": status } }))).into_response())
 }
 
@@ -78,10 +101,18 @@ async fn detail(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) ->
         ).bind(id).fetch_optional(&state.db).await?;
     let (oid, product, org_id, org_name, qty, price, deadline, specs, materials, quality, location, status) =
         r.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
+    // صور الطلبية المرفوعة (5.6)
+    let images: Vec<(uuid::Uuid, Option<String>, i32)> = sqlx::query_as(
+        "SELECT id, caption, bytes FROM uploaded_images WHERE context = 'PRODUCTION_ORDER' AND ref_id = $1 AND status = 'ACTIVE' ORDER BY created_at ASC",
+    ).bind(id).fetch_all(&state.db).await?;
+    let images_json: Vec<Value> = images.into_iter().map(|(img_id, caption, bytes)| json!({
+        "id": img_id, "url": format!("/api/v1/images/{img_id}"), "caption": caption, "bytes": bytes,
+    })).collect();
     Ok(JsonRes(json!({ "order": {
         "id": oid, "product_type": product, "organization": { "id": org_id, "name": org_name },
         "quantity": qty, "target_price": price, "deadline": deadline, "specs": specs,
         "materials": materials, "quality_terms": quality, "delivery_location": location, "status": status,
+        "images": images_json,
     }})))
 }
 

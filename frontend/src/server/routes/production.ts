@@ -37,11 +37,12 @@ export const productionRoutes: RouteDef[] = [
       if (!quantity) throw new ApiError(422, "BAD_QUANTITY", "الكمية مطلوبة (> 0).");
       const id = randomUUID();
       const publish = ctx.body?.publish === true;
+      const designUrlProvided = optStr(ctx, "design_url", 500);
       run(
         `INSERT INTO production_orders (id, organization_id, product_type, quantity, design_url, specs, materials, target_price,
           currency, deadline, quality_terms, delivery_location, status, is_demo, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'EGP', ?, ?, ?, ?, 0, ?, ?)`,
-        id, oc.org.id, productType, quantity, optStr(ctx, "design_url", 500), optStr(ctx, "specs", 4000),
+        id, oc.org.id, productType, quantity, designUrlProvided, optStr(ctx, "specs", 4000),
         optStr(ctx, "materials", 2000), optNum(ctx, "target_price", 0, 100_000_000),
         optStr(ctx, "deadline", 10), optStr(ctx, "quality_terms", 2000), optStr(ctx, "delivery_location", 300),
         publish ? "PUBLISHED" : "DRAFT", now(), now()
@@ -54,6 +55,18 @@ export const productionRoutes: RouteDef[] = [
         }
       }
       audit(null, oc.org.id, "PRODUCTION_ORDER_CREATED", { entity_type: "production_order", entity_id: id, quantity, reason: `طلبية ${productType} ×${quantity}` });
+      // ====== ربط صور التصميم المرفوعة مسبقاً بالطلبية الجديدة (5.6) ======
+      const imageIds = Array.isArray(ctx.body?.image_ids) ? ctx.body.image_ids.map((x: any) => String(x)).slice(0, 8) : [];
+      let firstImageUrl: string | null = null;
+      for (const imgId of imageIds) {
+        const img = one<any>(`SELECT id FROM uploaded_images WHERE id = ? AND owner_org_id = ? AND context = 'PRODUCTION_ORDER' AND status = 'ACTIVE'`, imgId, oc.org.id);
+        if (!img) continue;
+        const upd = run(`UPDATE uploaded_images SET ref_id = ? WHERE id = ? AND ref_id IS NULL`, id, imgId);
+        if (upd.changes > 0 && !firstImageUrl) firstImageUrl = `/api/v1/images/${imgId}`;
+      }
+      if (firstImageUrl && !designUrlProvided) {
+        run(`UPDATE production_orders SET design_url = ? WHERE id = ?`, firstImageUrl, id);
+      }
       return json({ order: { id, status: publish ? "PUBLISHED" : "DRAFT" } }, 201);
     },
   },
@@ -106,6 +119,10 @@ export const productionRoutes: RouteDef[] = [
       );
       if (!o) throw errors.notFound("الطلبية غير موجودة.");
       const specs = all<any>(`SELECT spec_key, spec_value FROM production_specs WHERE order_id = ?`, ctx.params.id);
+      const images = all<any>(
+        `SELECT id, caption, mime, bytes, created_at FROM uploaded_images WHERE context = 'PRODUCTION_ORDER' AND ref_id = ? AND status = 'ACTIVE' ORDER BY created_at ASC`,
+        ctx.params.id
+      ).map((r: any) => ({ id: r.id, url: `/api/v1/images/${r.id}`, caption: r.caption, bytes: r.bytes, created_at: r.created_at }));
       // العروض: المصنع يرى الكل، الورشة ترى عرضها فقط، غير المسجلين لا يروا الأسعار
       const user = ctx.cookies["khayt_session"] ? safeResolveUser(ctx) : null;
       let bids: any[] = [];
@@ -133,7 +150,7 @@ export const productionRoutes: RouteDef[] = [
       }
       const agreement = one<any>(`SELECT id FROM production_agreements WHERE order_id = ?`, ctx.params.id);
       return json({
-        order: { ...orderCard(o), specs_list: specs, deadline: o.deadline },
+        order: { ...orderCard(o), specs_list: specs, deadline: o.deadline, images },
         bids,
         has_agreement: !!agreement,
       });

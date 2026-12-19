@@ -1,22 +1,25 @@
 "use client";
 // ====== الهياكل: عام + لوحة عامل/صاحب عمل + لوحة إدارة — نظام زجاجي متجاوب ======
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, ReactNode } from "react";
 import { useSession } from "./session";
 import { api, timeAgo } from "@/lib/client";
 import { Badge } from "./ui";
 
-/* ── شعار مضغوط بشارة زجاجية ── */
+/* ── الشعار الرسمي — علامة خيط من أصول الهوية المعتمدة ── */
 export function KhaytLogo({ light, compact }: { light?: boolean; compact?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2 font-extrabold text-[1.05rem]" aria-label="KHAYT خيط — الرئيسية">
-      <span
-        className="w-8 h-8 rounded-[11px] grid place-items-center text-white text-sm shadow-[0_4px_14px_rgba(20,163,157,0.35)] ring-1 ring-white/25"
-        style={{ background: "var(--khayt-gradient)" }}
-      >
-        خ
-      </span>
+    <Link href="/" className="flex items-center gap-2.5 font-extrabold text-[1.05rem]" aria-label="KHAYT خيط — الرئيسية">
+      <Image
+        src={light ? "/brand/mark-light.png" : "/brand/mark.png"}
+        alt=""
+        width={34}
+        height={34}
+        priority
+        className={light ? "drop-shadow-[0_4px_12px_rgba(0,0,0,0.4)]" : "shadow-[0_4px_14px_rgba(20,163,157,0.3)]"}
+      />
       {!compact && (
         <span className={light ? "text-white" : "text-[#0e2035]"}>
           KHAYT <span className="text-[#14a39d]">خيط</span>
@@ -154,7 +157,16 @@ export function PublicShell({ children }: { children: ReactNode }) {
         </div>
         <div className="relative max-w-6xl mx-auto px-4 py-9 grid gap-7 md:grid-cols-4 text-[0.82rem]">
           <div>
-            <KhaytLogo light />
+            <Link href="/" aria-label="KHAYT خيط — الرئيسية" className="inline-block">
+              <Image
+                src="/brand/logo-white.png"
+                alt="KHAYT — خيط"
+                width={176}
+                height={64}
+                priority
+                className="drop-shadow-[0_6px_18px_rgba(20,163,157,0.35)]"
+              />
+            </Link>
             <p className="mt-3 text-white/55 leading-relaxed">سوق صناعة الملابس والخياطة في مصر — وظائف وطلبيات إنتاج وتعاقدات مباشرة، بلا عمولات على أي تعامل.</p>
           </div>
           <div>
@@ -218,35 +230,35 @@ const EMPLOYER_NAV: NavItem[] = [
 
 const ADMIN_NAV_GROUPS: [string, NavItem[]][] = [
   ["الرئيسية", [
-    { href: "/admin/dashboard", label: "Dashboard", icon: "📊" },
-    { href: "/admin/analytics", label: "Analytics", icon: "📈" },
+    { href: "/admin/dashboard", label: "لوحة الإدارة", icon: "📊" },
+    { href: "/admin/analytics", label: "التحليلات", icon: "📈" },
   ]],
   ["المستخدمون والكيانات", [
-    { href: "/admin/users", label: "Users", icon: "👤" },
-    { href: "/admin/workers", label: "Workers", icon: "🧑‍🏭" },
-    { href: "/admin/factories", label: "Factories", icon: "🏭" },
-    { href: "/admin/workshops", label: "Workshops", icon: "🧵" },
-    { href: "/admin/verification", label: "Verification", icon: "✅" },
+    { href: "/admin/users", label: "المستخدمون", icon: "👤" },
+    { href: "/admin/workers", label: "العمال", icon: "🧑‍🏭" },
+    { href: "/admin/factories", label: "المصانع", icon: "🏭" },
+    { href: "/admin/workshops", label: "الورش", icon: "🧵" },
+    { href: "/admin/verification", label: "طلبات التوثيق", icon: "✅" },
   ]],
   ["السوق", [
-    { href: "/admin/jobs", label: "Jobs", icon: "💼" },
-    { href: "/admin/orders", label: "Production Orders", icon: "📦" },
-    { href: "/admin/conversations", label: "Conversations", icon: "💬" },
-    { href: "/admin/reviews", label: "Reviews", icon: "⭐" },
+    { href: "/admin/jobs", label: "الوظائف", icon: "💼" },
+    { href: "/admin/orders", label: "طلبيات الإنتاج", icon: "📦" },
+    { href: "/admin/conversations", label: "المحادثات", icon: "💬" },
+    { href: "/admin/reviews", label: "التقييمات", icon: "⭐" },
   ]],
   ["الإيرادات والمحاسبة", [
-    { href: "/admin/subscriptions", label: "Subscriptions", icon: "🎟️" },
-    { href: "/admin/plans", label: "Message Plans", icon: "📋" },
-    { href: "/admin/credits", label: "Reserve Credits", icon: "🪙" },
-    { href: "/admin/payments", label: "Payments", icon: "💳" },
-    { href: "/admin/invoices", label: "Invoices", icon: "🧾" },
+    { href: "/admin/subscriptions", label: "الاشتراكات", icon: "🎟️" },
+    { href: "/admin/plans", label: "باقات الرسائل", icon: "📋" },
+    { href: "/admin/credits", label: "أرصدة الاحتياطي", icon: "🪙" },
+    { href: "/admin/payments", label: "المدفوعات", icon: "💳" },
+    { href: "/admin/invoices", label: "الفواتير", icon: "🧾" },
   ]],
   ["الإشراف والنظام", [
-    { href: "/admin/complaints", label: "Complaints", icon: "🚩" },
-    { href: "/admin/geo", label: "Geographic", icon: "🗺️" },
-    { href: "/admin/notifications", label: "Notifications", icon: "🔔" },
-    { href: "/admin/audit", label: "Audit Logs", icon: "📜" },
-    { href: "/admin/settings", label: "System Settings", icon: "⚙️" },
+    { href: "/admin/complaints", label: "الشكاوى", icon: "🚩" },
+    { href: "/admin/geo", label: "التوزيع الجغرافي", icon: "🗺️" },
+    { href: "/admin/notifications", label: "الإشعارات", icon: "🔔" },
+    { href: "/admin/audit", label: "سجل التدقيق", icon: "📜" },
+    { href: "/admin/settings", label: "إعدادات النظام", icon: "⚙️" },
   ]],
 ];
 

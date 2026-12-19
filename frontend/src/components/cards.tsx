@@ -2,7 +2,7 @@
 // ====== بطاقات الكيانات للصفحات العامة ======
 import Link from "next/link";
 import { Badge, RatingStars, STATUS_AR, StatusBadge, Money } from "./ui";
-import { EGP, timeAgo } from "@/lib/client";
+import { EGP, timeAgo, fmtDate } from "@/lib/client";
 
 export function JobCard({ job }: { job: any }) {
   return (
@@ -23,9 +23,12 @@ export function JobCard({ job }: { job: any }) {
         {job.experience_required > 0 && <Badge tone="slate">{job.experience_required}+ سنوات خبرة</Badge>}
         {job.headcount > 1 && <Badge tone="teal">{job.headcount} مطلوب</Badge>}
       </div>
-      <div className="flex items-center justify-between mt-3.5 pt-3 border-t border-[#0e2035]/7 text-[0.82rem]">
-        <span className="font-extrabold text-[#0d7d78]">{job.wage != null ? <Money value={job.wage} /> : "السعر بالتفاوض"}<span className="text-slate-400 font-normal text-[0.68rem]"> {wageTypeAr(job.wage_type)}</span></span>
-        <span className="text-[0.7rem] text-slate-400">{job.applications_count} تقديم · {timeAgo(job.created_at as string)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-3.5 pt-3 border-t border-[#0e2035]/7 text-[0.82rem]">
+        <span className="font-extrabold text-[#0d7d78] flex items-baseline flex-wrap gap-x-1.5 min-w-0">
+          {job.wage != null ? <Money value={job.wage} /> : <span>السعر بالتفاوض</span>}
+          <span className="text-slate-400 font-normal text-[0.68rem]">{wageTypeAr(job.wage_type)}</span>
+        </span>
+        <span className="text-[0.7rem] text-slate-500">{job.applications_count} تقديم · {timeAgo(job.created_at as string)}</span>
       </div>
     </Link>
   );
@@ -136,7 +139,7 @@ export function ProductionOrderCard({ order }: { order: any }) {
         <StatusBadge status={order.status} label={order.status_ar || STATUS_AR[order.status]} />
       </div>
       <div className="flex flex-wrap gap-1.5 mt-3">
-        {order.deadline && <Badge tone="amber">التسليم: {order.deadline}</Badge>}
+        {order.deadline && <Badge tone="amber">التسليم: {fmtDate(order.deadline)}</Badge>}
         {order.bids_count !== undefined && <Badge tone="navy">{order.bids_count} عرض</Badge>}
         {order.location.governorate && <Badge tone="slate">{order.location.governorate}</Badge>}
       </div>

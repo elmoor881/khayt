@@ -54,6 +54,24 @@ export const api = {
   post: <T = any>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   put: <T = any>(path: string, body?: unknown) => request<T>("PUT", path, body ?? {}),
   del: <T = any>(path: string, body?: unknown) => request<T>("DELETE", path, body),
+  // رفع ملف (multipart) — المتصفح يضع حدود multipart تلقائياً فلا نضبط Content-Type
+  upload: async <T = any>(path: string, form: FormData): Promise<T> => {
+    const headers: Record<string, string> = { "Accept": "application/json" };
+    const csrf = getCookie("khayt_csrf");
+    if (csrf) headers["x-csrf-token"] = csrf;
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body: form,
+    });
+    let data: any = null;
+    try { data = await res.json(); } catch { /* ردود غير JSON */ }
+    if (!res.ok) {
+      throw new ApiClientError(res.status, data?.error?.code || "ERROR", data?.error?.message || "تعذر رفع الملف — حاول مرة أخرى.");
+    }
+    return data as T;
+  },
 };
 
 // Idempotency Key لكل عملية إرسال رسالة (6.4)
@@ -69,7 +87,8 @@ export const EGP = (n: number | null | undefined): string =>
 export const fmtDate = (iso: string | null | undefined): string => {
   if (!iso) return "—";
   try {
-    return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(iso));
+    // الصيغة الطويلة بالعربية (٧ يناير ٢٠٢٧) — أوضح من الرقمية وآمنة من ثنائية الاتجاه
+    return new Intl.DateTimeFormat("ar-EG", { dateStyle: "long" }).format(new Date(iso));
   } catch {
     return iso.slice(0, 10);
   }

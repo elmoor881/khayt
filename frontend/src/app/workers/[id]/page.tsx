@@ -80,15 +80,25 @@ export default function WorkerDetailPage() {
             <div className="mt-5">
               <h2 className="font-bold text-[#0e2035]">أعمال سابقة</h2>
               <div className="grid sm:grid-cols-3 gap-3 mt-2">
-                {w.portfolio.map((p: any) => (
-                  <div key={p.id} className="kh-card overflow-hidden">
-                    <div className="h-28 bg-[#e8eef5] grid place-items-center text-3xl">🧵</div>
-                    <div className="p-3">
-                      <div className="text-sm font-bold text-[#0e2035]">{p.title}</div>
-                      <div className="text-xs text-slate-400 line-clamp-2 mt-0.5">{p.description}</div>
+                {w.portfolio.map((p: any) => {
+                  const isLocal = typeof p.image_url === "string" && p.image_url.startsWith("/api/v1/images/");
+                  return (
+                    <div key={p.id} className="kh-card overflow-hidden">
+                      {isLocal ? (
+                        <a href={p.image_url} target="_blank" rel="noopener noreferrer" className="block h-28 bg-[#e8eef5] relative" title={p.title}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.image_url} alt={p.title} className="w-full h-full object-cover" loading="lazy" />
+                        </a>
+                      ) : (
+                        <a href={p.image_url} target="_blank" rel="noopener noreferrer" className="block h-28 bg-[#e8eef5] grid place-items-center text-3xl">🧵</a>
+                      )}
+                      <div className="p-3">
+                        <div className="text-sm font-bold text-[#0e2035]">{p.title}</div>
+                        <div className="text-xs text-slate-400 line-clamp-2 mt-0.5">{p.description}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

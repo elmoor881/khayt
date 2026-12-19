@@ -30,5 +30,6 @@ fn api_v1() -> Router<SharedState> {
         .merge(crate::modules::reviews::router())
         .merge(crate::modules::search::router())
         .merge(crate::modules::administration::router())
+        .merge(crate::modules::uploads::router())
         .route("/plans", get(crate::modules::subscriptions::list_plans))
 }

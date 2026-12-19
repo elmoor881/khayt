@@ -175,9 +175,17 @@ export interface OrgContext {
 
 export function requireOrgMember(ctx: Ctx, opts: { requireMessagePermission?: boolean } = {}): OrgContext {
   const user = requireUser(ctx);
-  const orgId = user.active_org_id || ctx.query.get("org") || ctx.body?.organization_id;
+  let orgId = user.active_org_id || ctx.query.get("org") || ctx.body?.organization_id;
   if (!orgId) {
-    throw new ApiError(400, "NO_ORG_CONTEXT", "لا يوجد سياق منشأة نشط — اختر المنشأة أولاً.");
+    // مطابقة سلوك الخادم الإنتاجي (Rust): العضوية النشطة الأولى عند غياب السياق — لا يعمل الطلب بلا منشأة أبداً
+    const first = one<any>(
+      `SELECT organization_id FROM organization_members WHERE user_id = ? AND status = 'ACTIVE' ORDER BY created_at ASC LIMIT 1`,
+      user.id
+    );
+    if (first) orgId = first.organization_id;
+  }
+  if (!orgId) {
+    throw new ApiError(400, "NO_ORG_CONTEXT", "لا يوجد سياق منشأة نشط — أنشئ أو انضم لمنشأة أولاً.");
   }
   const member = one<any>(
     `SELECT id, role, can_message, user_id FROM organization_members WHERE organization_id = ? AND user_id = ? AND status = 'ACTIVE'`,

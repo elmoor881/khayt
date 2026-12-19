@@ -55,7 +55,7 @@ export default function EmployerOrderDetail() {
       <Link href="/employer/production" className="text-sm text-[#0d7d78] font-semibold">← كل الطلبيات</Link>
       <PageHeader
         title={order.product_type}
-        subtitle={`${order.organization.name} · ${new Intl.NumberFormat("ar-EG").format(order.quantity)} قطعة${order.deadline ? ` · تسليم ${order.deadline}` : ""}`}
+        subtitle={`${order.organization.name} · ${new Intl.NumberFormat("ar-EG").format(order.quantity)} قطعة${order.deadline ? ` · تسليم ${fmtDate(order.deadline)}` : ""}`}
         actions={<StatusBadge status={order.status} label={order.status_ar || STATUS_AR[order.status]} />}
       />
       {msg && <div className="kh-card p-3 mb-4 text-sm font-semibold text-[#0d7d78] bg-[#14a39d]/10">{msg}</div>}

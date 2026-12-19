@@ -75,7 +75,7 @@ export default function AdminPlans() {
               <Badge tone={p.active ? "green" : "slate"}>{p.active ? "فعّالة" : "معطّلة"}</Badge>
             </div>
             <div className="text-[1.35rem] font-extrabold kh-stat-value text-[#0d7d78] mt-2">{p.price === 0 ? "مجاني" : <Money value={p.price} />}</div>
-            {p.promo_price && <div className="text-xs text-[#8a5b12] mt-0.5">عرض مؤقت: <Money value={p.promo_price} /> {p.promo_until ? `حتى ${p.promo_until}` : ""}</div>}
+            {p.promo_price && <div className="text-xs text-[#8a5b12] mt-0.5">عرض مؤقت: <Money value={p.promo_price} /> {p.promo_until ? `حتى ${fmtDate(p.promo_until)}` : ""}</div>}
             <div className="grid gap-1 mt-3 text-sm text-slate-600">
               <div>• {new Intl.NumberFormat("ar-EG").format(p.included_messages)} رسالة مخصصة</div>
               <div>• {new Intl.NumberFormat("ar-EG").format(p.unique_worker_limit)} عامل مستهدف</div>

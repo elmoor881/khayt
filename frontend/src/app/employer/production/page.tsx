@@ -5,6 +5,7 @@ import { AppShell } from "@/components/shells";
 import { PageHeader, STATUS_AR, StatusBadge, Badge, Money, Spinner, Modal, Toast, RatingStars } from "@/components/ui";
 import { api, EGP, fmtDate } from "@/lib/client";
 import { useSession } from "@/components/session";
+import { GalleryGrid, ImageUploader, UploadedImageMeta } from "@/components/uploads";
 
 export default function EmployerProduction() {
   const { user, memberships, loading } = useSession();
@@ -19,6 +20,7 @@ export default function EmployerProduction() {
     product_type: "", quantity: "", target_price: "", deadline: "", delivery_location: "",
     specs: "", materials: "", quality_terms: "", publish: true,
   });
+  const [designImages, setDesignImages] = useState<UploadedImageMeta[]>([]);
 
   const activeOrg = memberships.find((m) => m.organization_id === user?.active_org_id);
   const isWorkshop = activeOrg?.org_type === "WORKSHOP";
@@ -57,9 +59,11 @@ export default function EmployerProduction() {
         materials: form.materials || null,
         quality_terms: form.quality_terms || null,
         publish: form.publish,
+        image_ids: designImages.map((im) => im.id),
       });
       setCreateOpen(false);
       setForm({ ...form, product_type: "", quantity: "", specs: "", materials: "" });
+      setDesignImages([]);
       setMsg("نُشرت الطلبية — الورش ستبدأ بتقديم عروضها.");
       load();
     } catch (e: any) {
@@ -124,7 +128,7 @@ export default function EmployerProduction() {
                   <div className="text-xs text-slate-500 mt-1">
                     <span dir="ltr">{new Intl.NumberFormat("ar-EG").format(o.quantity)} قطعة</span>
                     {o.target_price ? <> · هدف <Money value={o.target_price} /></> : null}
-                    {o.deadline ? ` · تسليم ${o.deadline}` : ""}
+                    {o.deadline ? ` · تسليم ${fmtDate(o.deadline)}` : ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -155,6 +159,25 @@ export default function EmployerProduction() {
           <div><label className="kh-label">المواصفات الفنية *</label><textarea className="kh-input min-h-24" value={form.specs} onChange={(e) => setForm({ ...form, specs: e.target.value })} placeholder="قماش، جرامية، قصّة، مقاسات، خياطة متشابكة، تغليف..." /></div>
           <div><label className="kh-label">الخامات</label><textarea className="kh-input min-h-16" value={form.materials} onChange={(e) => setForm({ ...form, materials: e.target.value })} /></div>
           <div><label className="kh-label">شروط الجودة</label><textarea className="kh-input min-h-16" value={form.quality_terms} onChange={(e) => setForm({ ...form, quality_terms: e.target.value })} placeholder="فحص عشوائي %، مطابقة مقاسات..." /></div>
+          <div>
+            <label className="kh-label">صور التصميم والموديل</label>
+            <ImageUploader
+              context="PRODUCTION_ORDER"
+              onUploaded={(im) => setDesignImages((prev) => [...prev, im])}
+              label="اسحب صور التصميم هنا أو اضغط للاختيار"
+              hint="تصميمات، موديل مرجعي، باترون، تغليف — حتى 8 صور"
+              compact
+            />
+            {!!designImages.length && (
+              <div className="mt-3">
+                <GalleryGrid
+                  images={designImages}
+                  onDelete={(id) => setDesignImages((prev) => prev.filter((im) => im.id !== id))}
+                  cols={4}
+                />
+              </div>
+            )}
+          </div>
           <label className="flex items-center gap-2 text-sm font-semibold text-[#0e2035]">
             <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             نشر مباشر (بدون نشر: مسودة)

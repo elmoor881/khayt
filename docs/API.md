@@ -40,8 +40,10 @@ Base URL للإنتاج: `https://<backend-host>/api/v1` — وفي المعاي
 | الطريقة | المسار | الوصف |
 |---|---|---|
 | GET | `/workers/search` | بحث بدرجة مطابقة حتمية — فلاتر: `q, specialty, governorate, city, skills, machine, min_experience, max_wage, availability, verified, min_rating` |
-| GET | `/workers/{id}` | الملف المهني + التقييمات |
+| GET | `/workers/{id}` | الملف المهني + معرض الأعمال + الخبرات + التقييمات |
 | PUT | `/worker/profile` | تحديث الملف المهني (عامل) |
+| POST | `/worker/portfolio` | إضافة بند معرض أعمال — `title`, `image_url`, `description?`, `tags?` |
+| DELETE | `/worker/portfolio/{id}` | حذف بند (مالكه فقط) |
 
 الترتيب: `score DESC` بأوزان قابلة للضبط من `system_settings.search_weights` — **بلا ذكاء اصطناعي**.
 
@@ -62,7 +64,7 @@ Base URL للإنتاج: `https://<backend-host>/api/v1` — وفي المعاي
 
 | الطريقة | المسار | الوصف |
 |---|---|---|
-| POST | `/production-orders` | إنشاء طلبية (حد الباقة) |
+| POST | `/production-orders` | إنشاء طلبية (حد الباقة) — يقبل `image_ids[]`: صور التصميم المرفوعة مسبقاً تُربط بالطلبية وأولها يصبح `design_url` |
 | GET | `/production-orders` · `/production-orders/{id}` | القائمة/التفاصيل |
 | POST | `/production-orders/{id}/publish` · `/review-offers` | استقبال/مراجعة العروض |
 | POST | `/production-orders/{id}/bids` | عرض ورشة (سعر وحدة/إجمالي/مدة/طاقة) |
@@ -71,6 +73,21 @@ Base URL للإنتاج: `https://<backend-host>/api/v1` — وفي المعاي
 | GET | `/agreements/{id}` · `/agreements/mine` · `/agreements/of-order/{orderId}` | الاتفاقية + المراحل + التسليمات |
 | PUT | `/agreements/{id}/milestones/{mid}` | تحديث مرحلة (الورشة) |
 | POST | `/agreements/{id}/deliveries` | تسجيل تسليم (الورشة) |
+
+## رفع الصور (5.6)
+
+مخزن صور موحّد بسياقات وصلاحيات — التخزين داخل قاعدة البيانات (bytea/BLOB) فلا يعتمد على قرص مؤقت.
+
+| الطريقة | المسار | الوصف |
+|---|---|---|
+| POST | `/uploads` | رفع صورة (multipart: `file` + `context` + `ref_id?` + `caption?`) — يرجع `{image:{id,url,...}}` |
+| GET | `/images/{id}` | عرض الصورة (عام) — `Cache-Control: immutable` سنة كاملة |
+| GET | `/images?context=&ref_id=&owner_user_id=` | قائمة صور سياق (عام للمعارض) |
+| DELETE | `/images/{id}` | حذف — المالك أو مدير المنشأة أو الإدارة |
+
+**السياقات**: `WORKER_PORTFOLIO` (عامل — معرضه) · `WORKSHOP_GALLERY` (ورشة بنطاق `ref_id`) · `FACTORY_GALLERY` (منشأة) · `PRODUCTION_ORDER` (طلبيات المنشأة — يقبل `ref_id` فارغاً عند الإنشاء ثم يُربط عبر `image_ids`) · `GENERAL`.
+
+**الحدود والتحقق**: JPEG/PNG/WebP فقط — يُتحقق ببصمة الملف (magic bytes) لا بالترويسة — 4MB للصورة (يُضغط في المتصفح إلى 1600px عادةً) — 24 صورة لكل معرض — رفض أي ملف ليس صورة (422 `UNSUPPORTED_IMAGE`).
 
 ## المراسلات والمحرك المحاسبي
 

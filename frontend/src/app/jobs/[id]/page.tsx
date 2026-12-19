@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { Badge, ErrorNote, Money, Spinner, STATUS_AR, StatusBadge, Modal, Toast } from "@/components/ui";
-import { api, timeAgo } from "@/lib/client";
+import { api, timeAgo, fmtDate } from "@/lib/client";
 import { useSession } from "@/components/session";
 
 const ETYPE_AR: Record<string, string> = {
@@ -71,7 +71,7 @@ export default function JobDetailPage() {
             {job.experience_required > 0 && <Badge tone="slate">{job.experience_required}+ سنوات</Badge>}
             {job.headcount > 1 && <Badge tone="teal">{job.headcount} مطلوب</Badge>}
             {job.hours_per_day ? <Badge tone="slate">{job.hours_per_day} ساعة/يوم</Badge> : null}
-            {job.start_date ? <Badge tone="amber">البدء: {job.start_date}</Badge> : null}
+            {job.start_date ? <Badge tone="amber">البدء: {fmtDate(job.start_date)}</Badge> : null}
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3 mt-5">
@@ -81,7 +81,10 @@ export default function JobDetailPage() {
             </div>
             <div className="bg-white/55 border border-white/70 rounded-[14px] p-4">
               <div className="text-xs text-slate-400 font-semibold">التقديمات والزيارات</div>
-              <div className="text-lg font-extrabold text-[#0e2035] mt-1" dir="ltr">{job.applications_count} / {job.views_count}</div>
+              <div className="text-lg font-extrabold text-[#0e2035] mt-1 kh-stat-value">
+                {new Intl.NumberFormat("ar-EG").format(job.applications_count || 0)} تقديم
+                <span className="text-sm text-slate-400 font-medium"> · {new Intl.NumberFormat("ar-EG").format(job.views_count || 0)} مشاهدة</span>
+              </div>
             </div>
           </div>
 

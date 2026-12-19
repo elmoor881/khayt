@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/shells";
 import { PageHeader, Spinner, ErrorNote, Toast, Badge, RatingStars } from "@/components/ui";
+import { GalleryGrid, ImageUploader } from "@/components/uploads";
 import { api } from "@/lib/client";
 import { useSession } from "@/components/session";
 
@@ -17,6 +18,7 @@ export default function WorkerProfilePage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [skillsText, setSkillsText] = useState("");
+  const [portfolio, setPortfolio] = useState<any[]>([]);
 
   useEffect(() => {
     api.get("/governorates").then((d: any) => setGovs(d.governorates)).catch(() => {});
@@ -25,9 +27,35 @@ export default function WorkerProfilePage() {
       api.get(`/workers/${user.id}`).then((d: any) => {
         setP(d);
         setSkillsText((d.skills || []).join(", "));
+        setPortfolio(d.portfolio || []);
       }).catch((e: any) => setErr(e.message));
     }
   }, [user]);
+
+  // رفع صورة لمعرض الأعمال: الصورة تُخزّن ثم تُنشأ بند المعرض الذي يشير إليها
+  const addPortfolioImage = async (image: { id: string; url: string; caption?: string | null }) => {
+    try {
+      await api.post("/worker/portfolio", {
+        title: image.caption || "عمل من أعمالي",
+        image_url: image.url,
+        description: null,
+      });
+      const d = await api.get(`/workers/${user!.id}`);
+      setPortfolio(d.portfolio || []);
+      setMsg("أُضيفت الصورة إلى معرض أعمالك.");
+    } catch (e: any) {
+      setMsg(e.message);
+    }
+  };
+
+  const removePortfolioImage = async (id: string) => {
+    try {
+      await api.del(`/worker/portfolio/${id}`);
+      setPortfolio(portfolio.filter((p2) => p2.id !== id));
+    } catch (e: any) {
+      setMsg(e.message);
+    }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +112,7 @@ export default function WorkerProfilePage() {
             <div>
               <label className="kh-label">التخصص</label>
               <select className="kh-input" value={p.specialty_id || ""} onChange={set("specialty_id")}>
+                <option value="">اختر التخصص</option>
                 {specs.map((s: any) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
               </select>
             </div>
@@ -113,8 +142,8 @@ export default function WorkerProfilePage() {
           <h2 className="font-bold text-[#0e2035]">الأجر والتوفر</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <div>
-              <label className="kh-label">الأجر المتوقع</label>
-              <input className="kh-input" type="number" min="0" value={p.expected_wage ?? ""} onChange={set("expected_wage")} />
+              <label className="kh-label">الأجر المتوقع (ج.م)</label>
+              <input className="kh-input" type="number" min="0" dir="ltr" value={p.expected_wage ?? ""} onChange={set("expected_wage")} placeholder="مثال: 4500" />
             </div>
             <div>
               <label className="kh-label">نوع الأجر</label>
@@ -142,6 +171,19 @@ export default function WorkerProfilePage() {
             <input type="checkbox" checked={!!p.accepting_offers} onChange={(e) => setP({ ...p, accepting_offers: e.target.checked })} className="w-4 h-4 accent-[#14a39d]" />
             أستقبل عروض العمل والرسائل من أصحاب العمل
           </label>
+        </div>
+
+        <div className="kh-card p-5">
+          <h2 className="font-bold text-[#0e2035] mb-1">معرض أعمالك (صور)</h2>
+          <p className="text-xs text-slate-400 mb-3 leading-relaxed">أعمالك المكتملة تبيع خبرتك قبل أي كلام — ارفع صور الماكينة والقطع النهائية ونتائج التشطيب.</p>
+          <ImageUploader context="WORKER_PORTFOLIO" onUploaded={addPortfolioImage} label="اسحب صور أعمالك هنا أو اضغط للاختيار" compact />
+          <div className="mt-4">
+            <GalleryGrid
+              images={portfolio.map((it: any) => ({ id: it.id, url: it.image_url, caption: it.title, bytes: 0 }))}
+              onDelete={removePortfolioImage}
+              emptyText="لا صور بعد — أول صورة ستظهر لكل مصنع يفتح ملفك."
+            />
+          </div>
         </div>
 
         <div className="kh-card p-5">

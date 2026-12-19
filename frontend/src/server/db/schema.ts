@@ -693,6 +693,23 @@ CREATE TABLE IF NOT EXISTS system_settings (
   updated_at TEXT NOT NULL
 );
 
+-- ========= رفع الصور (5.6): مخزن موحد بسياق ومُلكية =========
+CREATE TABLE IF NOT EXISTS uploaded_images (
+  id TEXT PRIMARY KEY,
+  owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  owner_org_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  context TEXT NOT NULL CHECK (context IN ('WORKER_PORTFOLIO','WORKSHOP_GALLERY','FACTORY_GALLERY','PRODUCTION_ORDER','GENERAL')),
+  ref_id TEXT,
+  caption TEXT,
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 4194304),
+  data BLOB NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','HIDDEN','DELETED')),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_images_owner ON uploaded_images(owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_images_ctx ON uploaded_images(context, ref_id);
+
 -- ========= سجل المخطط =========
 CREATE TABLE IF NOT EXISTS preview_meta (
   key TEXT PRIMARY KEY,

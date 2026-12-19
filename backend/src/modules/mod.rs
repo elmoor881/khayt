@@ -12,5 +12,6 @@ pub mod production;
 pub mod reviews;
 pub mod search;
 pub mod subscriptions;
+pub mod uploads;
 pub mod workers;
 pub mod workshops;

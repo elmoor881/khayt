@@ -19,7 +19,7 @@ export default function AdminDashboard() {
 
   return (
     <AppShell role="admin">
-      <PageHeader title="Dashboard — الإدارة" subtitle="نبض المنصة لحظياً: الكيانات، الاستخدام، الإيرادات، وقوائم العمل المعلقة." />
+      <PageHeader title="لوحة الإدارة" subtitle="نبض المنصة لحظياً: الكيانات، الاستخدام، الإيرادات، وقوائم العمل المعلقة." />
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
         <StatCard title="العمال" value={c.workers} tone="navy" />
@@ -83,15 +83,19 @@ export default function AdminDashboard() {
 
       <div className="kh-card p-5 mt-4">
         <h2 className="kh-section-title text-[1.05rem] mb-3">أحدث العمليات (Audit)</h2>
-        <div className="grid gap-2">
-          {stats.recent_audit.map((a: any, i: number) => (
-            <div key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[0.8rem] border-b border-[#0e2035]/6 last:border-0 py-1.5">
-              <span className="font-semibold text-[#0e2035]">{a.action}</span>
-              <span className="text-slate-500 text-[0.72rem] truncate max-w-96">{a.reason}</span>
-              <span className="text-[0.68rem] text-slate-400">{a.actor || "نظام"} · {timeAgo(a.created_at)}</span>
-            </div>
-          ))}
-        </div>
+        {!stats.recent_audit?.length ? (
+          <div className="text-[0.82rem] text-slate-400 py-6 text-center leading-relaxed">لا عمليات مسجلة بعد — سيظهر هنا كل تدقيق نظامي (تسجيلات، إلغاء، توثيق، حظر...).</div>
+        ) : (
+          <div className="grid gap-2">
+            {stats.recent_audit.map((a: any, i: number) => (
+              <div key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[0.8rem] border-b border-[#0e2035]/6 last:border-0 py-1.5">
+                <span className="font-semibold text-[#0e2035]">{a.action}</span>
+                <span className="text-slate-500 text-[0.72rem] truncate max-w-96">{a.reason}</span>
+                <span className="text-[0.68rem] text-slate-400">{a.actor || "نظام"} · {timeAgo(a.created_at)}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <Link href="/admin/audit" className="text-[0.72rem] font-bold text-[#0d7d78] mt-3 inline-block">سجل التدقيق الكامل ←</Link>
       </div>
     </AppShell>

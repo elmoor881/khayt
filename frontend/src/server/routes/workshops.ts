@@ -48,39 +48,6 @@ export const workshopsRoutes: RouteDef[] = [
   },
   {
     method: "GET",
-    pattern: "/workshops/:id",
-    handler: (ctx: Ctx) => {
-      const w = one<any>(
-        `SELECT w.*, o.name, o.description, o.city, o.verification_status, o.rating_avg, o.rating_count, o.contact_phone, g.name_ar AS governorate, o.id AS organization_id, o.is_demo
-         FROM workshops w JOIN organizations o ON o.id = w.organization_id
-         LEFT JOIN governorates g ON g.id = o.governorate_id
-         WHERE w.id = ?`,
-        ctx.params.id
-      );
-      if (!w) throw errors.notFound("الورشة غير موجودة.");
-      const machines = all<any>(`SELECT id, machine_type, brand, count, notes FROM workshop_machines WHERE workshop_id = ?`, ctx.params.id);
-      const specialties = all<any>(
-        `SELECT s.id, s.name_ar FROM workshop_skills ws JOIN specialties s ON s.id = ws.specialty_id WHERE ws.workshop_id = ?`,
-        ctx.params.id
-      );
-      const products = all<any>(`SELECT id, product_type, image_url, note FROM workshop_products WHERE workshop_id = ?`, ctx.params.id);
-      const capacity = all<any>(`SELECT id, product_type, daily_capacity, unit_price_min, unit_price_max, notes FROM production_capacity WHERE workshop_id = ?`, ctx.params.id);
-      const portfolio = all<any>(`SELECT id, title, image_url, description FROM workshop_portfolio WHERE workshop_id = ?`, ctx.params.id);
-      const reviews = all<any>(
-        `SELECT r.overall, r.comment, r.quality_score, r.commitment_score, r.communication_score, r.skill_score, r.respect_score, r.created_at
-         FROM reviews r WHERE r.reviewee_organization_id = ? AND r.status = 'PUBLISHED' ORDER BY r.created_at DESC LIMIT 10`,
-        w.organization_id
-      );
-      return json({
-        workshop: {
-          ...w, machines, specialties, products, capacity, portfolio, reviews,
-          accepting_orders: !!w.accepting_orders, is_demo: !!w.is_demo,
-        },
-      });
-    },
-  },
-  {
-    method: "GET",
     pattern: "/workshops/current",
     handler: (ctx: Ctx) => {
       const oc = requireOrgMember(ctx);
@@ -164,6 +131,39 @@ export const workshopsRoutes: RouteDef[] = [
           }
         }
         return ok({ updated: true });
+      });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/workshops/:id",
+    handler: (ctx: Ctx) => {
+      const w = one<any>(
+        `SELECT w.*, o.name, o.description, o.city, o.verification_status, o.rating_avg, o.rating_count, o.contact_phone, g.name_ar AS governorate, o.id AS organization_id, o.is_demo
+         FROM workshops w JOIN organizations o ON o.id = w.organization_id
+         LEFT JOIN governorates g ON g.id = o.governorate_id
+         WHERE w.id = ?`,
+        ctx.params.id
+      );
+      if (!w) throw errors.notFound("الورشة غير موجودة.");
+      const machines = all<any>(`SELECT id, machine_type, brand, count, notes FROM workshop_machines WHERE workshop_id = ?`, ctx.params.id);
+      const specialties = all<any>(
+        `SELECT s.id, s.name_ar FROM workshop_skills ws JOIN specialties s ON s.id = ws.specialty_id WHERE ws.workshop_id = ?`,
+        ctx.params.id
+      );
+      const products = all<any>(`SELECT id, product_type, image_url, note FROM workshop_products WHERE workshop_id = ?`, ctx.params.id);
+      const capacity = all<any>(`SELECT id, product_type, daily_capacity, unit_price_min, unit_price_max, notes FROM production_capacity WHERE workshop_id = ?`, ctx.params.id);
+      const portfolio = all<any>(`SELECT id, title, image_url, description FROM workshop_portfolio WHERE workshop_id = ?`, ctx.params.id);
+      const reviews = all<any>(
+        `SELECT r.overall, r.comment, r.quality_score, r.commitment_score, r.communication_score, r.skill_score, r.respect_score, r.created_at
+         FROM reviews r WHERE r.reviewee_organization_id = ? AND r.status = 'PUBLISHED' ORDER BY r.created_at DESC LIMIT 10`,
+        w.organization_id
+      );
+      return json({
+        workshop: {
+          ...w, machines, specialties, products, capacity, portfolio, reviews,
+          accepting_orders: !!w.accepting_orders, is_demo: !!w.is_demo,
+        },
       });
     },
   },

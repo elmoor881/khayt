@@ -14,6 +14,7 @@ import { subscriptionsRoutes } from "./subscriptions";
 import { notificationsRoutes } from "./notifications";
 import { reviewsRoutes } from "./reviews";
 import { adminRoutes } from "./admin";
+import { uploadsRoutes } from "./uploads";
 
 export type Handler = (ctx: Ctx) => Promise<Response> | Response;
 
@@ -36,6 +37,7 @@ const ROUTES: RouteDef[] = [
   ...notificationsRoutes,
   ...reviewsRoutes,
   ...adminRoutes,
+  ...uploadsRoutes,
 ];
 
 function matchPattern(pattern: string, segments: string[]): Record<string, string> | null {

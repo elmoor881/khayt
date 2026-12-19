@@ -2,7 +2,7 @@
 // ====== واجهة المحادثات والمراسلات الحية ======
 // المعاينة: جلب دوري كل 4 ثوان (بديل WebSocket في الإنتاج — 8.3: نفس ترتيب الخادم ومنع التكرار عبر المفاتيح)
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, newIdempotencyKey, timeAgo } from "@/lib/client";
+import { api, newIdempotencyKey, timeAgo, fmtDate } from "@/lib/client";
 import { Badge, ProgressBar, Spinner, ErrorNote, Toast, STATUS_AR, StatusBadge } from "./ui";
 
 interface Conversation { id: string; org_name: string; worker_name?: string; subject: string | null; status: string; last_message_at: string; unread_worker?: number; unread_employer?: number }
@@ -136,7 +136,7 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[0.85rem] text-[#0e2035] truncate">{otherName}</span>
-                      {!!unread && <span className="kh-badge bg-[#dc4545] text-white !px-1.5">{unread}</span>}
+                      {!!unread && <span className="kh-badge bg-[#dc4545] text-white !px-1.5 shrink-0">{unread}</span>}
                     </span>
                     <span className="block text-[0.72rem] text-slate-400 mt-0.5 truncate">{c.subject || "بدون موضوع"}</span>
                     <span className="flex items-center gap-2 mt-1">
@@ -265,7 +265,7 @@ export function BalanceMini({ balance }: { balance: any }) {
       <div>
         <div className="text-[0.7rem] text-slate-500 font-bold mb-1.5">الباقة</div>
         <div className="font-bold text-[#0e2035] text-[0.85rem]">{balance.subscription?.plan_name}</div>
-        <div className="text-[0.7rem] text-slate-400 mt-0.5">التجديد: {balance.subscription?.current_period_end?.slice(0, 10)}</div>
+        <div className="text-[0.7rem] text-slate-400 mt-0.5">التجديد: {fmtDate(balance.subscription?.current_period_end)}</div>
       </div>
     </div>
   );

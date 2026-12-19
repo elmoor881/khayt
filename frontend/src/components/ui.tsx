@@ -101,12 +101,13 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
 
 export function RatingStars({ value, count }: { value: number; count?: number }) {
   const stars = Math.round((value || 0) * 2) / 2;
+  const arNum = (n: number) => new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 1 }).format(n);
   return (
-    <span className="inline-flex items-center gap-1" dir="ltr">
-      <span className="text-[#e9a23b] tracking-tight" aria-hidden>
+    <span className="inline-flex items-center gap-1">
+      <span className="text-[#e9a23b] tracking-tight" dir="ltr" aria-hidden>
         {[1, 2, 3, 4, 5].map((i) => (i <= stars ? "★" : i - 0.5 === stars ? "⯪" : "☆")).join("")}
       </span>
-      <span className="text-xs text-slate-500">{(value || 0).toFixed(1)}{count !== undefined ? ` (${count})` : ""}</span>
+      <span className="text-xs text-slate-500">{arNum(value || 0)}{count !== undefined ? ` (${arNum(count)})` : ""}</span>
     </span>
   );
 }
@@ -129,7 +130,13 @@ export function ProgressBar({ used, total, tone = "teal", label }: { used: numbe
 
 export function Money({ value, currency = "ج.م" }: { value: number | null | undefined; currency?: string }) {
   if (value === null || value === undefined) return <span>—</span>;
-  return <span dir="ltr">{new Intl.NumberFormat("ar-EG", { maximumFractionDigits: value < 100 ? 1 : 0 }).format(value)} {currency}</span>;
+  // أرقام عربية هندية + عملة عربية داخل تدفق RTL طبيعي — بلا قسر اتجاه يكسر ثنائية الاتجاه
+  return (
+    <span className="whitespace-nowrap">
+      {new Intl.NumberFormat("ar-EG", { maximumFractionDigits: value < 100 ? 1 : 0 }).format(value)}
+      <span className="ms-1">{currency}</span>
+    </span>
+  );
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
