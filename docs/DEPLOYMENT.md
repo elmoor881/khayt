@@ -4,11 +4,12 @@
 
 > **أمان أولاً**: التوكنات التي شاركتها سابقاً في المحادثة اعتُبرت مكشوفة ويجب إبطالها وتدويرها فوراً (GitHub: Personal access tokens → Revoke؛ Render: API Keys → Rotate). **لا تشارك أي توكن في أي محادثة مستقبلاً** — كل ما يلي ينفَّذ من واجهات Render نفسها دون مشاركة أسرار.
 
-## النشر الحي الحالي (2026-12-18)
+## النشر الحي الحالي (2026-12-19)
 
 - **الواجهة**: <https://khayt-frontend.onrender.com> — خدمة free (frankfurt) بالمحرك المدمج SQLite، تُبذر ببيانات العرض تلقائياً.
-- **المستودع**: <https://github.com/elmoor881/khayt> — النشر التلقائي مفعّل لكل push.
-- **خادم Rust + PostgreSQL** (render.yaml جاهز): التفعيل يتطلب إحدى: تحرير قاعدة free الوحيدة المتاحة في الحساب، أو إضافة وسيلة دفع ثم خطة مدفوعة، أو ربط Postgres خارجي (Neon/Supabase) عبر `DATABASE_URL`.
+- **نظام رفع الصور v1.1 حي في الإنتاج** منذ دفع `a180cef` (2026-12-19): نُفّذ تحقق قبول كامل عبر API على الموقع الحي — تسجيل عامل ← رفع صورة PNG ← عرضها (200 image/png) ← رفض ملف غير صورة (UNSUPPORTED_IMAGE) ← `/api/v1/plans` (200).
+- **المستودع**: <https://github.com/elmoor881/khayt> — النشر التلقائي مفعّل لكل push (آخر: `a180cef`).
+- **خادم Rust + PostgreSQL** (render.yaml جاهز): يُفعّل فور توفر خانة قاعدة البيانات الحرة الوحيدة في الحساب — مُشغلة حالياً بمشروع آخر (`socialboost-db`، تنتهي 2026-12-28) — راجع القسم 6 أدناه.
 
 ## المتطلبات (لإعداد كامل جديد)
 
@@ -67,27 +68,30 @@
 3. من `/admin/plans`: راجع الباقات الثلاث (Starter/Professional/Business) وأنشئ حزماً إضافية إن أردت.
 4. جرّب التدفق الكامل: سجّل منشأة → باقة Starter مجانية → راسل عاملاً → تحقق من `message_usage`.
 
-## رفع v1.1 (نظام رفع الصور) إلى GitHub والنشر عبر Render
+## رفع v1.1 (نظام رفع الصور) — مُنجز (2026-12-19)
 
-المستودع البعيد: `https://github.com/elmoor881/khayt` — النشر التلقائي للواجهة مفعّل لكل push.
+- دُفع `a180cef` إلى <https://github.com/elmoor881/khayt> وتولّى Render النشر التلقائي للواجهة الحية.
+- تحقق القبول الحي أعلاه: التسجيل ← الرفع ← العرض ← الرفض ← الخطط — كلها على الموقع المنشور.
+- نسخة محلية كاملة في `download/khayt-repo-v1.2.zip`.
 
-**أولاً — الرفع من جهازك (لا تشارك أي توكن في المحادثة):**
+## 6) تفعيل البنية الكاملة (PostgreSQL + خادم Rust + الوكيل) عبر API
 
-```bash
-cd khayt
-git remote add origin https://github.com/elmoor881/khayt.git   # إن لم يكن مضافاً
-git pull --rebase origin main   # مزامنة إن كان البعيد أحدث
-git push origin main
-```
+قيود الحساب: خانة قاعدة بيانات **حرة واحدة** نشطة فقط — مُشغلة بمشروع آخر (`socialboost-db`، تنتهي 2026-12-28). فور توفرها (بعد انتهاء ذلك المثيل أو ترقيته أو حذفته بمعرفة صاحبه) نفّذ بالترتيب (توكن API في `Authorization: Bearer`):
 
-بديل بلا سطر أوامر: من واجهة GitHub — **Add file → Upload files** — ارفع محتويات النسخة ثم Commit (لكن push من جهازك أنضج تاريخياً).
+1. **إنشاء القاعدة** — المسار الصحيح `POST /v1/postgres` (وليس `/v1/databases`) وحقل `version` إلزامي:
+   ```bash
+   curl -X POST https://api.render.com/v1/postgres \
+     -H "Authorization: Bearer $RENDER_TOKEN" -H "Content-Type: application/json" \
+     -d '{"ownerId":"<owner-id>","name":"khayt-db","databaseName":"khayt","user":"khayt","plan":"free","region":"frankfurt","version":"16"}'
+   ```
+2. **رابط الاتصال الداخلي**: `GET /v1/postgres/{id}` ← `connection_info` الداخلي — يوضع في `DATABASE_URL`.
+3. **خدمة الخلفية (Rust عبر Docker)**: `POST /v1/services` بمستودع `github.com/elmoor881/khayt` فرع `main`، `env=docker`، `dockerfilePath=./backend/Dockerfile`، `dockerContext=./backend`، `healthCheckPath=/health`، `plan=free`، `region=frankfurt`، و`envVars`: `DATABASE_URL` + `RUST_LOG=info` + `ADMIN_EMAIL`/`ADMIN_PASSWORD` (اتركها فارغة لتوليد كلمة مرور تُطبع في السجل مرة).
+4. **تحويل الواجهة الحية إلى وكيل**: `PATCH /v1/services/srv-dciohcs9v7es73c0peb0` بضبط `KHAYT_BACKEND_URL=https://<khayt-backend>.onrender.com` (أدرج envVars القائمة كاملة في الـPATCH) ثم إطلاق deploy.
+5. **التحقق**: `/health` على الخلفية ← `KHAYT OK`، ثم `/api/v1/plans` عبر الواجهة (يعني: متصفح ← وكيل ← Rust ← PostgreSQL).
 
-**ثانياً — النشر المباشر:**
+بديل بلا API: Render ← **New ← Blueprint** ← مستودع `khayt` — سيقرأ `render.yaml` وينشئ القاعدة + الخدمة معاً (يسأل عن `ADMIN_EMAIL`).
 
-- **الواجهة الحالية (المحرك المدمج + SQLite)**: يكفي الـpush — Render يعيد النشر تلقائياً ويظهر نظام رفع الصور فوراً (التخزين داخل قاعدة البيانات، فلا يحتاج قرصاً دائماً).
-- **الشكل الكامل (PostgreSQL + خادم Rust)**: Render → **New → Blueprint** → اختر مستودع `khayt` → سيقرأ `render.yaml` ويوفر `ADMIN_EMAIL` عند الطلب — أو أرفق المستودع لخدمة الواجهة القائمة وفعّل **Auto-Deploy**.
-
-**زر النشر المباشر**: `https://render.com/deploy?repo=https://github.com/elmoor881/khayt` — يعمل بعد أن يصبح المستودع عاماً أو مسجّل دخولك في Render.
+**زر النشر المباشر**: `https://render.com/deploy?repo=https://github.com/elmoor881/khayt`.
 
 **بعد النشر — تحقق سريع**: افتح `/api/v1/plans` (200) ثم سجّل دخول حساب عرض عامل وارفع صورة في «ملفي المهني» — ستظهر في ملفه العام فوراً (سيناريو القبول س11 في ACCEPTANCE.md).
 
