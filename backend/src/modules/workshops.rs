@@ -68,26 +68,85 @@ async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> App
 }
 
 async fn profile(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
-    let r: Option<(uuid::Uuid, String, Option<String>, i32, i32, i32, Option<i32>, bool, f64, i32)> = sqlx::query_as(
-        "SELECT w.id, o.name, w.about, w.machines_count, w.workers_count, w.capacity_per_day, w.lead_time_days, w.accepting_orders, o.rating_avg, o.rating_count
+    #[derive(sqlx::FromRow)]
+    struct WProfile {
+        id: uuid::Uuid,
+        org_id: uuid::Uuid,
+        name: String,
+        about: Option<String>,
+        gov_id: Option<i32>,
+        city: Option<String>,
+        address: Option<String>,
+        machines_count: i32,
+        workers_count: i32,
+        capacity_per_day: i32,
+        capacity_unit: Option<String>,
+        min_order_qty: i32,
+        lead_time_days: Option<i32>,
+        accepting_orders: bool,
+        rating_avg: f64,
+        rating_count: i32,
+        verification: String,
+        profile_level: String,
+        description: Option<String>,
+        is_demo: bool,
+    }
+    let r: Option<WProfile> = sqlx::query_as(
+        "SELECT w.id, o.id AS org_id, o.name, w.about, w.governorate_id AS gov_id, w.city, w.address,
+                w.machines_count, w.workers_count, w.capacity_per_day, w.capacity_unit, w.min_order_qty,
+                w.lead_time_days, w.accepting_orders, o.rating_avg, o.rating_count,
+                o.verification_status::text AS verification, o.profile_level::text AS profile_level,
+                o.description, w.is_demo
          FROM workshops w JOIN organizations o ON o.id = w.organization_id
          WHERE w.id = $1 AND o.status = 'ACTIVE'",
     ).bind(id).fetch_optional(&state.db).await?;
-    let (wid, name, about, machines, workers, capacity, lead, accepting, rating, rc) =
-        r.ok_or_else(|| AppError::NotFound("الورشة غير موجودة.".into()))?;
-    let machines_rows: Vec<(String, Option<String>, i32)> = sqlx::query_as(
-        "SELECT machine_type, brand, count FROM workshop_machines WHERE workshop_id = $1",
-    ).bind(wid).fetch_all(&state.db).await?;
+    let w = r.ok_or_else(|| AppError::NotFound("الورشة غير موجودة.".into()))?;
+    let governorate: Option<(String,)> = match w.gov_id {
+        Some(gid) => sqlx::query_as("SELECT name_ar FROM governorates WHERE id = $1").bind(gid).fetch_optional(&state.db).await?,
+        None => None,
+    };
+    let machines_rows: Vec<(uuid::Uuid, String, Option<String>, i32, Option<String>)> = sqlx::query_as(
+        "SELECT id, machine_type, brand, count, notes FROM workshop_machines WHERE workshop_id = $1",
+    ).bind(w.id).fetch_all(&state.db).await?;
+    let specialties: Vec<(i32, String)> = sqlx::query_as(
+        "SELECT s.id, s.name_ar FROM workshop_skills ws JOIN specialties s ON s.id = ws.specialty_id WHERE ws.workshop_id = $1",
+    ).bind(w.id).fetch_all(&state.db).await?;
+    let products: Vec<(i32, String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT id, product_type, image_url, note FROM workshop_products WHERE workshop_id = $1",
+    ).bind(w.id).fetch_all(&state.db).await?;
+    let capacity_rows: Vec<(i32, String, i32, Option<f64>, Option<f64>, Option<String>)> = sqlx::query_as(
+        "SELECT id, product_type, daily_capacity, unit_price_min, unit_price_max, notes FROM production_capacity WHERE workshop_id = $1",
+    ).bind(w.id).fetch_all(&state.db).await?;
+    let portfolio: Vec<(uuid::Uuid, String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT id, title, image_url, description FROM workshop_portfolio WHERE workshop_id = $1",
+    ).bind(w.id).fetch_all(&state.db).await?;
     let reviews: Vec<(f64, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT overall, comment, created_at FROM reviews r JOIN workshops w2 ON w2.organization_id = r.reviewee_organization_id WHERE w2.id = $1 AND r.status = 'PUBLISHED' LIMIT 10",
-    ).bind(wid).fetch_all(&state.db).await?;
-    Ok(JsonRes(json!({
-        "workshop": {
-            "id": wid, "name": name, "about": about, "machines_count": machines,
-            "workers_count": workers, "capacity_per_day": capacity, "lead_time_days": lead,
-            "accepting_orders": accepting, "rating_avg": rating, "rating_count": rc,
-            "machines": machines_rows.into_iter().map(|(t, b, c)| json!({"machine_type": t, "brand": b, "count": c})).collect::<Vec<_>>(),
-            "reviews": reviews.into_iter().map(|(o, c, t)| json!({"overall": o, "comment": c, "created_at": t.to_rfc3339()})).collect::<Vec<_>>(),
-        },
-    })))
+        "SELECT r.overall, r.comment, r.created_at FROM reviews r
+         JOIN workshops w2 ON w2.organization_id = r.reviewee_organization_id
+         WHERE w2.id = $1 AND r.status = 'PUBLISHED' ORDER BY r.created_at DESC LIMIT 10",
+    ).bind(w.id).fetch_all(&state.db).await?;
+    Ok(JsonRes(json!({ "workshop": {
+        "id": w.id, "organization_id": w.org_id, "name": w.name, "about": w.about, "description": w.description,
+        "governorate": governorate.map(|g| g.0), "city": w.city, "address": w.address,
+        "machines_count": w.machines_count, "workers_count": w.workers_count,
+        "capacity_per_day": w.capacity_per_day, "capacity_unit": w.capacity_unit,
+        "min_order_qty": w.min_order_qty, "lead_time_days": w.lead_time_days,
+        "accepting_orders": w.accepting_orders, "rating_avg": w.rating_avg, "rating_count": w.rating_count,
+        "verification_status": w.verification, "profile_level": w.profile_level, "is_demo": w.is_demo,
+        "machines": machines_rows.into_iter().map(|(mid, t, b, c, n)| json!({
+            "id": mid, "machine_type": t, "brand": b, "count": c, "notes": n,
+        })).collect::<Vec<_>>(),
+        "specialties": specialties.into_iter().map(|(sid, name_ar)| json!({ "id": sid, "name_ar": name_ar })).collect::<Vec<_>>(),
+        "products": products.into_iter().map(|(pid, ptype, img, note)| json!({
+            "id": pid, "product_type": ptype, "image_url": img, "note": note,
+        })).collect::<Vec<_>>(),
+        "capacity": capacity_rows.into_iter().map(|(cid, ptype, cap, pmin, pmax, notes)| json!({
+            "id": cid, "product_type": ptype, "daily_capacity": cap,
+            "unit_price_min": pmin, "unit_price_max": pmax, "notes": notes,
+        })).collect::<Vec<_>>(),
+        "portfolio": portfolio.into_iter().map(|(pid, title, img, desc)| json!({
+            "id": pid, "title": title, "image_url": img, "description": desc,
+        })).collect::<Vec<_>>(),
+        "reviews": reviews.into_iter().map(|(o, c, t)| json!({ "overall": o, "comment": c, "created_at": t.to_rfc3339() })).collect::<Vec<_>>(),
+    }})))
 }

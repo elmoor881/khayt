@@ -119,7 +119,7 @@ async fn search(State(state): State<SharedState>, Query(q): Query<Value>) -> App
         "specialty": r.specialty_name, "specialty_id": r.specialty_id,
         "experience_years": r.experience_years, "expected_wage": r.expected_wage, "wage_type": r.wage_type,
         "governorate": r.governorate_name, "city": r.city, "availability": r.availability,
-        "machine_types": r.machine_types, "skills": r.skills,
+        "machine_types": crate::modules::completion::csv_list(&r.machine_types), "skills": crate::modules::completion::csv_list(&r.skills),
         "rating_avg": r.rating_avg, "rating_count": r.rating_count, "verified": r.verified,
         "score": score,
     })).collect();
@@ -175,7 +175,7 @@ async fn profile(State(state): State<SharedState>, Path(id): Path<uuid::Uuid>) -
         "specialty": r.specialty_name, "specialty_id": r.specialty_id,
         "experience_years": r.experience_years, "expected_wage": r.expected_wage, "wage_type": r.wage_type,
         "governorate": r.governorate_name, "city": r.city, "availability": r.availability,
-        "machine_types": r.machine_types, "skills": r.skills,
+        "machine_types": crate::modules::completion::csv_list(&r.machine_types), "skills": crate::modules::completion::csv_list(&r.skills),
         "rating_avg": r.rating_avg.unwrap_or(0.0), "rating_count": r.rating_count.unwrap_or(0),
         "verified": r.verified.unwrap_or(false),
         "portfolio": portfolio.into_iter().map(|(pid, title, url, desc, tags, t)| json!({
