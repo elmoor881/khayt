@@ -93,12 +93,17 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         .ok()
         .and_then(|v| crate::security::normalize_egypt_phone(&v))
         .unwrap_or_else(|| "01000000000".to_string());
-    let admin_password = std::env::var("ADMIN_PASSWORD").unwrap_or_else(|_| {
-        // كلمة مرور عشوائية تُطبع مرة واحدة في السجل — لا تُخزن صريحة
-        crate::security::random_hex(8)
-    });
+    // كلمة المرور من البيئة عند الضبط الصريح (بيئات العرض) — وإلا تُولّد مرة واحدة وتُطبع في السجل
+    let admin_env_password = std::env::var("ADMIN_PASSWORD").ok().filter(|p| !p.is_empty());
+    let admin_password = admin_env_password.clone().unwrap_or_else(|| crate::security::random_hex(8));
     let exists: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE phone = $1")
         .bind(&admin_phone).fetch_optional(db).await?;
+    // إن ضُبطت كلمة مرور بيئية: حدّثها دائماً (إعادة تشغيل الخدمة تعيد الوصول الحتمي للإدارة)
+    if let (Some(_), Some((_,))) = (&admin_env_password, &exists) {
+        let hash = hash_password(&admin_password).expect("argon2");
+        sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE phone = $2")
+            .bind(&hash).bind(&admin_phone).execute(db).await?;
+    }
     if exists.is_none() {
         let hash = hash_password(&admin_password).expect("argon2");
         let id = uuid::Uuid::new_v4();
