@@ -1,0 +1,5 @@
+# سياق بناء نظيف للخلفية — لا يدخل target في الصورة
+target
+.env
+Dockerfile
+.dockerignore

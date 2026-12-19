@@ -149,37 +149,37 @@ function seedBody(pwHash: string): void {
     run(`INSERT INTO system_settings (key, value, description, updated_at) VALUES (?, ?, ?, ?)`, k, v, d, t);
   }
 
-  // ====== حسابات العرض ======
-  const mkUser = (email: string, name: string, type: string): string => {
+  // ====== حسابات العرض — رقم الهاتف هو المعرّف الوحيد ======
+  const mkUser = (phone: string, name: string, type: string): string => {
     const id = randomUUID();
     run(
-      `INSERT INTO users (id, email, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', 1, ?, ?)`,
-      id, email, null, pwHash, name, type, t, t
+      `INSERT INTO users (id, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'ACTIVE', 1, ?, ?)`,
+      id, phone, pwHash, name, type, t, t
     );
     return id;
   };
 
-  const adminId = mkUser("admin@khayt.demo", "إدارة KHAYT", "ADMIN");
+  const adminId = mkUser("01000000000", "إدارة KHAYT", "ADMIN");
   run(`INSERT INTO admin_permissions (user_id, permission, granted_by, created_at) VALUES (?, 'SUPER', NULL, ?)`, adminId, t);
 
   // عمال العرض
   const workerSpecs = [
-    ["worker@khayt.demo", "محمود الصنايعي", "خياطة ماكينة", 8, 120, "DAILY", "القاهرة", "مدينة نصر", "AVAILABLE", 4.7, 23, 1,
+    ["01000000002", "محمود الصنايعي", "خياطة ماكينة", 8, 120, "DAILY", "القاهرة", "مدينة نصر", "AVAILABLE", 4.7, 23, 1,
       ["ماكينة أوفرلوك 4 خيوط", "ماكينة ستريت راشيل", "كيبس"], "خياطة ماكينة,تشطيب,كبس وكوي"],
-    ["w2@khayt.demo", "فاطمة عبد الرحمن", "باترون", 12, 250, "PIECE", "الجيزة", "الهرم", "AVAILABLE", 4.9, 41, 1, ["ماكينة باترون رقمية"], "باترون,تصنيع عينات"],
-    ["w3@khayt.demo", "أحمد سيد الغيط", "قص", 15, 15000, "PIECE", "الدقهلية", "المنصورة", "BUSY", 4.8, 33, 1, ["ماكينة قص آلي CNC"], "قص,فحص جودة"],
-    ["w4@khayt.demo", "سعاد مقلد", "تطريز", 6, 90, "DAILY", "الإسكندرية", "الرمل", "AVAILABLE", 4.5, 18, 0, ["ماكينة تطريز كمبيوتر 12 رأس"], "تطريز,خياطة يدوي"],
-    ["w5@khayt.demo", "خالد أبو زيد", "صيانة ماكينات", 20, 300, "FULL_TIME", "الشرقية", "الزقازيق", "AVAILABLE", 5.0, 27, 1, [], "صيانة ماكينات,فني تفصيل"],
-    ["w6@khayt.demo", "منى عادل", "تشطيب", 4, 80, "DAILY", "القاهرة", "شبرا", "SOON", 4.2, 9, 0, [], "تشطيب,تعبئة وتغليف"],
-    ["w7@khayt.demo", "عم رجب الفخراني", "تجميع خط الإنتاج", 18, 140, "DAILY", "الغربية", "المحلة الكبرى", "AVAILABLE", 4.6, 52, 1, ["خط تجميع 40 محطة"], "تجميع خط الإنتاج,مشغل خط"],
-    ["w8@khayt.demo", "نورهان جمال", "تصنيع عينات", 5, 110, "PIECE", "القاهرة", "المعادي", "AVAILABLE", 4.4, 12, 0, [], "تصنيع عينات,باترون"],
+    ["01000000003", "فاطمة عبد الرحمن", "باترون", 12, 250, "PIECE", "الجيزة", "الهرم", "AVAILABLE", 4.9, 41, 1, ["ماكينة باترون رقمية"], "باترون,تصنيع عينات"],
+    ["01000000004", "أحمد سيد الغيط", "قص", 15, 15000, "PIECE", "الدقهلية", "المنصورة", "BUSY", 4.8, 33, 1, ["ماكينة قص آلي CNC"], "قص,فحص جودة"],
+    ["01000000005", "سعاد مقلد", "تطريز", 6, 90, "DAILY", "الإسكندرية", "الرمل", "AVAILABLE", 4.5, 18, 0, ["ماكينة تطريز كمبيوتر 12 رأس"], "تطريز,خياطة يدوي"],
+    ["01000000006", "خالد أبو زيد", "صيانة ماكينات", 20, 300, "FULL_TIME", "الشرقية", "الزقازيق", "AVAILABLE", 5.0, 27, 1, [], "صيانة ماكينات,فني تفصيل"],
+    ["01000000007", "منى عادل", "تشطيب", 4, 80, "DAILY", "القاهرة", "شبرا", "SOON", 4.2, 9, 0, [], "تشطيب,تعبئة وتغليف"],
+    ["01000000008", "عم رجب الفخراني", "تجميع خط الإنتاج", 18, 140, "DAILY", "الغربية", "المحلة الكبرى", "AVAILABLE", 4.6, 52, 1, ["خط تجميع 40 محطة"], "تجميع خط الإنتاج,مشغل خط"],
+    ["01000000009", "نورهان جمال", "تصنيع عينات", 5, 110, "PIECE", "القاهرة", "المعادي", "AVAILABLE", 4.4, 12, 0, [], "تصنيع عينات,باترون"],
   ] as any[][];
 
   const workerIds: Record<string, string> = {};
-  for (const [email, name, spec, yrs, wage, wageType, gov, city, avail, rating, rcount, verified, machines, skillsCsv] of workerSpecs) {
-    const uid = mkUser(email, name, "WORKER");
-    workerIds[email] = uid;
+  for (const [phone, name, spec, yrs, wage, wageType, gov, city, avail, rating, rcount, verified, machines, skillsCsv] of workerSpecs) {
+    const uid = mkUser(phone, name, "WORKER");
+    workerIds[phone] = uid;
     const specRow = one<any>(`SELECT id FROM specialties WHERE name_ar = ?`, spec);
     run(
       `INSERT INTO worker_profiles (user_id, headline, specialty_id, bio, experience_years, expected_wage, wage_type,
@@ -225,9 +225,9 @@ function seedBody(pwHash: string): void {
   const brand1 = mkOrg("Layali — علامة ملابس", "BRAND",
     "علامة مصرية للملابس النسائية — تعتمد على مصانع وورش تعاقدية.", "القاهرة", "المعادي", "PROFESSIONAL", "PENDING");
 
-  const factoryOwner = mkUser("factory@khayt.demo", "م. كريم رياض — مصنع النيل", "EMPLOYER");
-  const workshopOwner = mkUser("workshop@khayt.demo", "أ. حسان الأهرام — ورشة التفصيل", "EMPLOYER");
-  const serviceOwner = mkUser("service@khayt.demo", "م. دينا مرسي — الخدمات الفنية", "EMPLOYER");
+  const factoryOwner = mkUser("01000000001", "م. كريم رياض — مصنع النيل", "EMPLOYER");
+  const workshopOwner = mkUser("01000000010", "أ. حسان الأهرام — ورشة التفصيل", "EMPLOYER");
+  const serviceOwner = mkUser("01000000011", "م. دينا مرسي — الخدمات الفنية", "EMPLOYER");
 
   const mkMember = (orgId: string, userId: string, role: string, canMsg: number) => {
     run(
@@ -382,17 +382,17 @@ function seedBody(pwHash: string): void {
   });
 
   // تقديمات من عمال العرض
-  const apply = (jobId: string, workerEmail: string, note: string, wage: number | null, status: string) => {
+  const apply = (jobId: string, workerPhone: string, note: string, wage: number | null, status: string) => {
     run(
       `INSERT INTO job_applications (id, job_id, worker_user_id, status, cover_note, expected_wage, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      randomUUID(), jobId, workerIds[workerEmail], status, note, wage, t, t
+      randomUUID(), jobId, workerIds[workerPhone], status, note, wage, t, t
     );
   };
-  apply(job1, "worker@khayt.demo", "خبرة 8 سنوات على خطوط التيشيرت القطني — جاهز للبدء فوراً.", 6000, "SENT");
-  apply(job1, "w6@khayt.demo", "دقة تشطيب عالية وخبرة تغليف.", 6200, "SENT");
-  apply(job2, "w6@khayt.demo", "متفرغة للتشطيب اليومي.", 180, "SENT");
-  apply(job3, "w3@khayt.demo", "قص آلي + يدوي بدقة عالية.", 4, "VIEWED");
+  apply(job1, "01000000002", "خبرة 8 سنوات على خطوط التيشيرت القطني — جاهز للبدء فوراً.", 6000, "SENT");
+  apply(job1, "01000000007", "دقة تشطيب عالية وخبرة تغليف.", 6200, "SENT");
+  apply(job2, "01000000007", "متفرغة للتشطيب اليومي.", 180, "SENT");
+  apply(job3, "01000000004", "قص آلي + يدوي بدقة عالية.", 4, "VIEWED");
   run(`UPDATE jobs SET applications_count = (SELECT COUNT(*) FROM job_applications WHERE job_id = jobs.id) WHERE is_demo = 1`);
 
   // ====== طلبية إنتاج + عروض ======
@@ -428,13 +428,13 @@ function seedBody(pwHash: string): void {
   // ====== المراسلات: قصة محاسبية متسقة ======
   // مصنع النيل: PROFESSIONAL (150 مخصصة) — استُهلك 146 عبر 8 عمال (16 رسالة لكل محادثة... موزعة)،
   // وحد العمال المستهدفين 8/75، والرصيد الاحتياطي 50 رسالة بفاتورة مدفوعة مؤكدة.
-  const reachedWorkers = ["worker@khayt.demo", "w2@khayt.demo", "w3@khayt.demo", "w4@khayt.demo", "w5@khayt.demo", "w6@khayt.demo", "w7@khayt.demo", "w8@khayt.demo"];
+  const reachedWorkers = ["01000000002", "01000000003", "01000000004", "01000000005", "01000000006", "01000000007", "01000000008", "01000000009"];
   const ent1 = one<any>(`SELECT * FROM message_entitlements WHERE subscription_id = ?`, factory1Sub);
 
   let used = 0;
   let msgTime = Date.now() - 20 * 86400 * 1000;
-  for (const wEmail of reachedWorkers) {
-    const wId = workerIds[wEmail];
+  for (const wPhone of reachedWorkers) {
+    const wId = workerIds[wPhone];
     const convId = randomUUID();
     const subject = `فرصة عمل — خط تيشيرت قطني`;
     run(
@@ -545,25 +545,25 @@ function seedBody(pwHash: string): void {
   }
 
   // ====== تقييمات نموذجية (على كيانات عرض) ======
-  const mkReview = (reviewer: string, workerEmail: string | null, orgId: string | null, scores: [number, number, number, number, number], comment: string) => {
+  const mkReview = (reviewer: string, workerPhone: string | null, orgId: string | null, scores: [number, number, number, number, number], comment: string) => {
     const overall = (scores.reduce((a, b) => a + b, 0) / 5);
     run(
       `INSERT INTO reviews (id, agreement_id, job_id, reviewer_user_id, reviewee_user_id, reviewee_organization_id, reviewee_worker_id,
         direction, quality_score, commitment_score, communication_score, skill_score, respect_score, overall, comment, status, created_at)
        VALUES (?, NULL, NULL, ?, NULL, ?, ?, 'EMPLOYER_TO_WORKER', ?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?)`,
-      randomUUID(), reviewer, orgId, workerEmail ? workerIds[workerEmail] : null,
+      randomUUID(), reviewer, orgId, workerPhone ? workerIds[workerPhone] : null,
       scores[0], scores[1], scores[2], scores[3], scores[4], overall.toFixed(2), comment, t
     );
   };
-  mkReview(factoryOwner, "worker@khayt.demo", null, [5, 4, 5, 5, 5], "التزام عالٍ وجودة خياطة ثابتة عبر الطلبية كاملة.");
-  mkReview(factoryOwner, "w2@khayt.demo", null, [5, 5, 4, 5, 5], "باترونات دقيقة ومطابقة للجداول من أول مرة.");
+  mkReview(factoryOwner, "01000000002", null, [5, 4, 5, 5, 5], "التزام عالٍ وجودة خياطة ثابتة عبر الطلبية كاملة.");
+  mkReview(factoryOwner, "01000000003", null, [5, 5, 4, 5, 5], "باترونات دقيقة ومطابقة للجداول من أول مرة.");
   mkReview(factoryOwner, null, workshop1, [5, 5, 4, 5, 5], "تنفيذ موثوق لطلبية الأرواب — تسليم قبل الموعد بيومين.");
 
   // ====== شكوى نموذجية + إشعارات + طلب توثيق ======
   run(
     `INSERT INTO moderation_reports (id, reporter_user_id, target_type, target_id, conversation_id, reason, details, status, created_at)
      VALUES (?, ?, 'USER', ?, NULL, 'محتوى غير واضح', 'رسالة تحتوي تفاصيل اتصال خارج المنصة — للمراجعة.', 'OPEN', ?)`,
-    randomUUID(), factoryOwner, workerIds["w6@khayt.demo"], t
+    randomUUID(), factoryOwner, workerIds["01000000007"], t
   );
   run(
     `INSERT INTO organization_verifications (id, organization_id, submitted_by, doc_type, doc_url, notes, status, reviewed_by, reviewed_at, created_at)
@@ -573,7 +573,7 @@ function seedBody(pwHash: string): void {
   run(
     `INSERT INTO notifications (id, user_id, type, title, body, link, read_at, created_at)
      VALUES (?, ?, 'SYSTEM', 'مرحباً بك في KHAYT', 'كل مهارة تجد فرصتها — استكمل ملفك ليزيد ظهورك.', NULL, NULL, ?)`,
-    randomUUID(), workerIds["worker@khayt.demo"], t
+    randomUUID(), workerIds["01000000002"], t
   );
 
   run(`INSERT INTO preview_meta (key, value) VALUES ('seeded', ?)`, t);

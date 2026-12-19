@@ -16,7 +16,7 @@ export function CreateOrganization() {
   const { user, refresh } = useSession();
   const [orgType, setOrgType] = useState("FACTORY");
   const [govs, setGovs] = useState<any[]>([]);
-  const [form, setForm] = useState({ name: "", description: "", governorate_id: "", city: "", contact_phone: "", contact_email: "" });
+  const [form, setForm] = useState({ name: "", description: "", governorate_id: "", city: "", contact_phone: "" });
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 

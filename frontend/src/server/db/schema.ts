@@ -9,8 +9,7 @@ PRAGMA foreign_keys = ON;
 -- ========= المستخدمون والجلسات =========
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
-  email TEXT NOT NULL UNIQUE,
-  phone TEXT,
+  phone TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL,
   user_type TEXT NOT NULL CHECK (user_type IN ('WORKER','EMPLOYER','SERVICE_PROVIDER','ADMIN')),
@@ -88,7 +87,6 @@ CREATE TABLE IF NOT EXISTS organizations (
   city TEXT,
   address TEXT,
   contact_phone TEXT,
-  contact_email TEXT,
   website TEXT,
   status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
   verification_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (verification_status IN ('PENDING','APPROVED','REJECTED')),

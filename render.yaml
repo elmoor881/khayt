@@ -35,8 +35,8 @@ services:
           property: connectionString
       - key: RUST_LOG
         value: info
-      - key: ADMIN_EMAIL
-        sync: false # بريد مدير النظام — يُطلب عند أول نشر
+      - key: ADMIN_PHONE
+        value: "01000000000" # هاتف مدير النظام — غيّره من الإعدادات بعد أول دخول
       - key: ADMIN_PASSWORD
         generateValue: true # كلمة مرور أولية تُعرض مرة واحدة — غيّرها بعد أول دخول
 

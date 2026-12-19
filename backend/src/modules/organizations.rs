@@ -37,15 +37,14 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     let org_id = uuid::Uuid::new_v4();
     let gov: Option<i32> = body.get("governorate_id").and_then(|v| v.as_i64()).map(|v| v as i32);
     sqlx::query(
-        "INSERT INTO organizations (id, name, org_type, description, governorate_id, city, contact_phone, contact_email, status, verification_status, profile_level, is_demo, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVE', 'PENDING', 'BASIC', false, now(), now())",
+        "INSERT INTO organizations (id, name, org_type, description, governorate_id, city, contact_phone, status, verification_status, profile_level, is_demo, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', 'PENDING', 'BASIC', false, now(), now())",
     )
     .bind(org_id).bind(&name).bind(org_type)
     .bind(body.get("description").and_then(|v| v.as_str()))
     .bind(gov)
     .bind(body.get("city").and_then(|v| v.as_str()))
-    .bind(body.get("contact_phone").and_then(|v| v.as_str()))
-    .bind(body.get("contact_email").and_then(|v| v.as_str()))
+    .bind(body.get("contact_phone").and_then(|v| v.as_str()).unwrap_or(&user.phone))
     .execute(&state.db).await?;
 
     // المالك عضو بصلاحية مراسلة
@@ -118,12 +117,12 @@ async fn members(State(state): State<SharedState>, headers: HeaderMap, Path(id):
         return Err(AppError::Forbidden("المنشأة ليست ضمن سياقك.".into()));
     }
     let rows: Vec<(uuid::Uuid, String, String, String, bool)> = sqlx::query_as(
-        "SELECT m.user_id, u.full_name, u.email, m.role, m.can_message
+        "SELECT m.user_id, u.full_name, u.phone, m.role, m.can_message
          FROM organization_members m JOIN users u ON u.id = m.user_id
          WHERE m.organization_id = $1 AND m.status = 'ACTIVE'",
     ).bind(id).fetch_all(&state.db).await?;
-    let ms: Vec<Value> = rows.into_iter().map(|(uid, name, email, role, can)| json!({
-        "user_id": uid, "full_name": name, "email": email, "role": role, "can_message": can,
+    let ms: Vec<Value> = rows.into_iter().map(|(uid, name, phone, role, can)| json!({
+        "user_id": uid, "full_name": name, "phone": phone, "role": role, "can_message": can,
     })).collect();
     Ok(JsonRes(json!({ "members": ms })))
 }
@@ -147,14 +146,15 @@ async fn add_member(State(state): State<SharedState>, headers: HeaderMap, Path(i
     if count.0 >= member_limit as i64 {
         return Err(AppError::Forbidden(format!("حد أعضاء المنشأة في باقتك ({member_limit}) مستنفد — رقّ الباقة.")));
     }
-    let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim().to_lowercase();
+    let phone = crate::security::normalize_egypt_phone(body.get("phone").and_then(|v| v.as_str()).unwrap_or(""))
+        .ok_or_else(|| AppError::Unprocessable("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.".into()))?;
     let role = body.get("role").and_then(|v| v.as_str()).unwrap_or("MEMBER");
     if !["ADMIN", "MANAGER", "MEMBER"].contains(&role) {
         return Err(AppError::Unprocessable("الدور غير صالح.".into()));
     }
-    let target: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE email = $1")
-        .bind(&email).fetch_optional(&state.db).await?;
-    let target_id = target.map(|r| r.0).ok_or_else(|| AppError::NotFound("لا يوجد مستخدم بهذا البريد.".into()))?;
+    let target: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE phone = $1")
+        .bind(&phone).fetch_optional(&state.db).await?;
+    let target_id = target.map(|r| r.0).ok_or_else(|| AppError::NotFound("لا يوجد مستخدم بهذا الرقم.".into()))?;
     let can_message = role != "MEMBER";
     sqlx::query(
         "INSERT INTO organization_members (id, organization_id, user_id, role, can_message, status, created_at)

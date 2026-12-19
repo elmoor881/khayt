@@ -8,10 +8,10 @@ import { api } from "@/lib/client";
 import { Toast } from "@/components/ui";
 
 const DEMO_ACCOUNTS = [
-  ["factory@khayt.demo", "صاحب مصنع"],
-  ["worker@khayt.demo", "عامل"],
-  ["workshop@khayt.demo", "ورشة"],
-  ["admin@khayt.demo", "إدارة"],
+  ["01000000001", "صاحب مصنع"],
+  ["01000000002", "عامل"],
+  ["01000000010", "ورشة"],
+  ["01000000000", "إدارة"],
 ];
 
 export default function LoginPage() {
@@ -27,7 +27,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { refresh } = useSession();
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ function LoginForm() {
     e?.preventDefault();
     setErr("");
     setBusy(true);
-    api.post("/auth/login", { email, password })
+    api.post("/auth/login", { phone, password })
       .then(async (d: any) => {
         const next = params.get("next");
         const type = d.user.user_type;
@@ -60,8 +60,9 @@ function LoginForm() {
           <p className="text-[0.82rem] text-slate-500 mt-1">أدخل بياناتك للوصول إلى لوحتك ورسائلك.</p>
           <form onSubmit={go} className="mt-5 grid gap-4">
             <div>
-              <label className="kh-label" htmlFor="email">البريد الإلكتروني</label>
-              <input id="email" className="kh-input" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+              <label className="kh-label" htmlFor="phone">رقم الهاتف</label>
+              <input id="phone" className="kh-input" type="tel" dir="ltr" inputMode="numeric" pattern="[0-9+()\- ]{6,20}" placeholder="01012345678" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" />
+              <div className="text-xs text-slate-400 mt-1">موبايل مصري — 11 رقماً يبدأ بـ 01.</div>
             </div>
             <div>
               <label className="kh-label" htmlFor="password">كلمة المرور</label>
@@ -81,10 +82,10 @@ function LoginForm() {
             دخول سريع بحسابات العرض (Demo!2026):
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map(([mail, label]) => (
-              <button key={mail} onClick={() => { setEmail(mail); setPassword("Demo!2026"); }} className="text-[0.72rem] p-2.5 rounded-[11px] bg-white/60 border border-white/60 hover:border-[#14a39d]/60 hover:bg-white/85 hover:-translate-y-0.5 transition-all text-right shadow-[var(--shadow-sm)]">
+            {DEMO_ACCOUNTS.map(([tel, label]) => (
+              <button key={tel} onClick={() => { setPhone(tel); setPassword("Demo!2026"); }} className="text-[0.72rem] p-2.5 rounded-[11px] bg-white/60 border border-white/60 hover:border-[#14a39d]/60 hover:bg-white/85 hover:-translate-y-0.5 transition-all text-right shadow-[var(--shadow-sm)]">
                 <div className="font-bold text-[#0e2035]">{label}</div>
-                <div className="text-slate-400 text-[0.62rem] font-mono" dir="ltr">{mail}</div>
+                <div className="text-slate-400 text-[0.62rem] font-mono" dir="ltr">{tel}</div>
               </button>
             ))}
           </div>

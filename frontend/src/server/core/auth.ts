@@ -72,7 +72,7 @@ export function switchSessionOrg(ctx: Ctx, userId: string, orgId: string | null)
 // ====== حلّ الطلب إلى مستخدم ======
 export interface SessionUser {
   id: string;
-  email: string;
+  phone: string;
   full_name: string;
   user_type: string;
   status: string;
@@ -84,7 +84,7 @@ export function resolveUser(ctx: Ctx): SessionUser | null {
   const token = ctx.cookies[SESSION_COOKIE];
   if (!token) return null;
   const row = one<any>(
-    `SELECT u.id, u.email, u.full_name, u.user_type, u.status, u.is_demo, s.active_org_id, s.expires_at, s.csrf_token
+    `SELECT u.id, u.phone, u.full_name, u.user_type, u.status, u.is_demo, s.active_org_id, s.expires_at, s.csrf_token
      FROM user_sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?`,
     sha256(token)
@@ -96,7 +96,7 @@ export function resolveUser(ctx: Ctx): SessionUser | null {
   }
   if (row.status === "SUSPENDED") return null;
   return {
-    id: row.id, email: row.email, full_name: row.full_name,
+    id: row.id, phone: row.phone, full_name: row.full_name,
     user_type: row.user_type, status: row.status, is_demo: row.is_demo,
     active_org_id: row.active_org_id,
   };

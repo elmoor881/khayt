@@ -160,10 +160,10 @@ export default function HomePage() {
             هذه حسابات تجريبية موسومة داخل النظام (<span dir="ltr">is_demo</span>) لاستعراض المسارات كاملة — قابلة للمسح، وليست بيانات حقيقية. كلمة المرور لكل الحسابات: <code className="bg-white/80 border border-[#0e2035]/10 px-1.5 py-0.5 rounded-md text-[0.72rem] font-semibold" dir="ltr">Demo!2026</code>
           </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-[0.8rem]">
-            <DemoAccount role="مصنع" email="factory@khayt.demo" note="باقة Professional + رصيد احتياطي 50" href="/auth/login" />
-            <DemoAccount role="عامل" email="worker@khayt.demo" note="خياطة ماكينة — 8 سنوات خبرة" href="/auth/login" />
-            <DemoAccount role="ورشة" email="workshop@khayt.demo" note="ورشة تفصيل — 25 ماكينة" href="/auth/login" />
-            <DemoAccount role="إدارة" email="admin@khayt.demo" note="لوحة الإدارة كاملة" href="/auth/login" />
+            <DemoAccount role="مصنع" phone="01000000001" note="باقة Professional + رصيد احتياطي 50" href="/auth/login" />
+            <DemoAccount role="عامل" phone="01000000002" note="خياطة ماكينة — 8 سنوات خبرة" href="/auth/login" />
+            <DemoAccount role="ورشة" phone="01000000010" note="ورشة تفصيل — 25 ماكينة" href="/auth/login" />
+            <DemoAccount role="إدارة" phone="01000000000" note="لوحة الإدارة كاملة" href="/auth/login" />
           </div>
         </div>
       </section>
@@ -195,14 +195,14 @@ function StatCell({ value, label, href }: { value: number; label: string; href: 
   );
 }
 
-function DemoAccount({ role, email, note, href }: { role: string; email: string; note: string; href: string }) {
+function DemoAccount({ role, phone, note, href }: { role: string; phone: string; note: string; href: string }) {
   return (
     <Link href={href} className="block p-3.5 rounded-[13px] bg-white/55 border border-white/50 hover:border-[#14a39d]/60 hover:bg-white/80 hover:-translate-y-0.5 transition-all shadow-[var(--shadow-sm)]">
       <div className="flex items-center gap-2">
         <span className="w-6 h-6 rounded-lg grid place-items-center text-[0.62rem] font-extrabold text-white" style={{ background: "var(--khayt-gradient)" }}>{role[0]}</span>
         <div className="font-extrabold text-[#0e2035] text-[0.82rem]">{role}</div>
       </div>
-      <div className="text-[0.7rem] text-slate-500 mt-1.5 font-mono" dir="ltr">{email}</div>
+      <div className="text-[0.7rem] text-slate-500 mt-1.5 font-mono" dir="ltr">{phone}</div>
       <div className="text-[0.68rem] text-slate-400 mt-1">{note}</div>
     </Link>
   );

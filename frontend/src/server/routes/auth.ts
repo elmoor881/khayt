@@ -1,32 +1,32 @@
-// ====== المصادقة وحسابات المستخدمين ======
+// ====== المصادقة وحسابات المستخدمين — رقم الهاتف فقط ======
 import { Ctx, RouteDef, ok, created, json, errors, ApiError } from "@/server/route-types";
 import { hashPassword, verifyPassword, assertPasswordStrength, createSession, applySessionCookies, destroySession, resolveUser, requireUser, switchSessionOrg, listMemberships } from "@/server/core/auth";
 import { one, run, all, now, randomUUID } from "@/server/core/db";
 import { notify } from "@/server/core/lib";
+import { normalizeEgyptPhone } from "@/lib/phone";
 
 export const authRoutes: RouteDef[] = [
   {
     method: "POST",
     pattern: "/auth/register",
     handler: async (ctx: Ctx) => {
-      const email = String(ctx.body?.email || "").trim().toLowerCase();
+      const phone = normalizeEgyptPhone(ctx.body?.phone);
       const fullName = String(ctx.body?.full_name || "").trim();
       const userType = String(ctx.body?.user_type || "");
-      const phone = ctx.body?.phone ? String(ctx.body.phone).trim() : null;
       const password = assertPasswordStrength(ctx.body?.password);
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(422, "BAD_EMAIL", "البريد الإلكتروني غير صالح.");
+      if (!phone) throw new ApiError(422, "BAD_PHONE", "رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.");
       if (fullName.length < 3) throw new ApiError(422, "BAD_NAME", "الاسم مطلوب (3 أحرف على الأقل).");
       if (!["WORKER", "EMPLOYER", "SERVICE_PROVIDER"].includes(userType)) {
         throw new ApiError(422, "BAD_TYPE", "نوع الحساب يجب أن يكون WORKER أو EMPLOYER أو SERVICE_PROVIDER.");
       }
-      const exists = one(`SELECT id FROM users WHERE email = ?`, email);
-      if (exists) throw new ApiError(409, "EMAIL_TAKEN", "هذا البريد مسجل بالفعل — سجّل الدخول أو استخدم بريداً آخر.");
+      const exists = one(`SELECT id FROM users WHERE phone = ?`, phone);
+      if (exists) throw new ApiError(409, "PHONE_TAKEN", "هذا الرقم مسجل بالفعل — سجّل الدخول أو استخدم رقماً آخر.");
       const id = randomUUID();
       const hash = await hashPassword(password);
       run(
-        `INSERT INTO users (id, email, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', 0, ?, ?)`,
-        id, email, phone, hash, fullName, userType, now(), now()
+        `INSERT INTO users (id, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'ACTIVE', 0, ?, ?)`,
+        id, phone, hash, fullName, userType, now(), now()
       );
       run(`INSERT INTO user_profiles (user_id) VALUES (?)`, id);
       // حساب عامل: ملف مهني مبدئي — يستكمله من /worker/profile
@@ -41,17 +41,17 @@ export const authRoutes: RouteDef[] = [
       notify(id, "SYSTEM", "مرحباً بك في KHAYT", "كل مهارة تجد فرصتها — استكمل ملفك ليزيد ظهورك في نتائج البحث.");
       const s = createSession(id, null);
       applySessionCookies(ctx, s);
-      return created({ user: { id, email, full_name: fullName, user_type: userType }, csrf_token: s.csrf });
+      return created({ user: { id, phone, full_name: fullName, user_type: userType }, csrf_token: s.csrf });
     },
   },
   {
     method: "POST",
     pattern: "/auth/login",
     handler: async (ctx: Ctx) => {
-      const email = String(ctx.body?.email || "").trim().toLowerCase();
+      const phone = normalizeEgyptPhone(ctx.body?.phone);
       const password = String(ctx.body?.password || "");
-      if (!email || !password) throw errors.badRequest("البريد وكلمة المرور مطلوبان.");
-      const user = one<any>(`SELECT * FROM users WHERE email = ?`, email);
+      if (!phone || !password) throw errors.badRequest("رقم الهاتف وكلمة المرور مطلوبان.");
+      const user = one<any>(`SELECT * FROM users WHERE phone = ?`, phone);
       if (!user) throw new ApiError(401, "BAD_CREDENTIALS", "بيانات الدخول غير صحيحة.");
       if (user.status === "SUSPENDED") throw errors.accountSuspended();
       const valid = await verifyPassword(password, user.password_hash);
@@ -62,7 +62,7 @@ export const authRoutes: RouteDef[] = [
       );
       const s = createSession(user.id, firstOrg?.organization_id || null);
       applySessionCookies(ctx, s);
-      return ok({ user: { id: user.id, email: user.email, full_name: user.full_name, user_type: user.user_type }, csrf_token: s.csrf });
+      return ok({ user: { id: user.id, phone: user.phone, full_name: user.full_name, user_type: user.user_type }, csrf_token: s.csrf });
     },
   },
   {

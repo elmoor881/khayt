@@ -3,6 +3,7 @@ import { Ctx, RouteDef, json, ok, errors, ApiError, optStr, optInt, pageParams }
 import { one, all, run, now, randomUUID } from "@/server/core/db";
 import { requireUser, requireOrgMember, isAdminRole } from "@/server/core/auth";
 import { notify, audit } from "@/server/core/lib";
+import { normalizeEgyptPhone } from "@/lib/phone";
 
 const publicOrg = (o: any) => ({
   id: o.id, name: o.name, org_type: o.org_type, description: o.description, logo_url: o.logo_url,
@@ -30,11 +31,11 @@ export const organizationsRoutes: RouteDef[] = [
       const starter = one<any>(`SELECT * FROM message_plans WHERE code = 'STARTER' AND active = 1`);
       const orgId = randomUUID();
       run(
-        `INSERT INTO organizations (id, name, org_type, description, governorate_id, city, address, contact_phone, contact_email, website, status, verification_status, profile_level, is_demo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'PENDING', 'BASIC', 0, ?, ?)`,
+        `INSERT INTO organizations (id, name, org_type, description, governorate_id, city, address, contact_phone, website, status, verification_status, profile_level, is_demo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'PENDING', 'BASIC', 0, ?, ?)`,
         orgId, name, orgType,
         optStr(ctx, "description", 3000), optInt(ctx, "governorate_id", 1, 40), optStr(ctx, "city", 100),
-        optStr(ctx, "address", 300), optStr(ctx, "contact_phone", 30), optStr(ctx, "contact_email", 200),
+        optStr(ctx, "address", 300), optStr(ctx, "contact_phone", 30) ?? user.phone,
         optStr(ctx, "website", 200), now(), now()
       );
       run(
@@ -98,7 +99,7 @@ export const organizationsRoutes: RouteDef[] = [
         : null;
       return json({
         organization: {
-          ...publicOrg(o), address: o.address, website: o.website, contact_email: o.contact_email,
+          ...publicOrg(o), address: o.address, website: o.website,
           members_count: members.c, branches, jobs, workshop,
         },
       });
@@ -114,14 +115,13 @@ export const organizationsRoutes: RouteDef[] = [
       const o = one<any>(`SELECT * FROM organizations WHERE id = ?`, ctx.params.id);
       if (!o) throw errors.notFound("المنشأة غير موجودة.");
       run(
-        `UPDATE organizations SET name = ?, description = ?, governorate_id = ?, city = ?, address = ?, contact_phone = ?, contact_email = ?, website = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE organizations SET name = ?, description = ?, governorate_id = ?, city = ?, address = ?, contact_phone = ?, website = ?, updated_at = ? WHERE id = ?`,
         optStr(ctx, "name", 200) ?? o.name,
         optStr(ctx, "description", 3000) ?? o.description,
         optInt(ctx, "governorate_id", 1, 40) ?? o.governorate_id,
         optStr(ctx, "city", 100) ?? o.city,
         optStr(ctx, "address", 300) ?? o.address,
         optStr(ctx, "contact_phone", 30) ?? o.contact_phone,
-        optStr(ctx, "contact_email", 200) ?? o.contact_email,
         optStr(ctx, "website", 200) ?? o.website,
         now(), ctx.params.id
       );
@@ -134,7 +134,7 @@ export const organizationsRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       const oc = requireOrgMember(ctx);
       const members = all<any>(
-        `SELECT m.id AS member_id, m.role, m.can_message, u.id AS user_id, u.full_name, u.email, u.status
+        `SELECT m.id AS member_id, m.role, m.can_message, u.id AS user_id, u.full_name, u.phone, u.status
          FROM organization_members m JOIN users u ON u.id = m.user_id
          WHERE m.organization_id = ? AND m.status = 'ACTIVE'
          ORDER BY CASE m.role WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 WHEN 'MANAGER' THEN 2 ELSE 3 END`,
@@ -159,11 +159,12 @@ export const organizationsRoutes: RouteDef[] = [
       if (count.c >= sub.member_limit) {
         throw errors.forbidden(`حد أعضاء المنشأة في باقتك (${sub.member_limit}) مستنفد — رقّ الباقة لإضافة فريق.`);
       }
-      const email = String(ctx.body?.email || "").trim().toLowerCase();
+      const phone = normalizeEgyptPhone(ctx.body?.phone);
       const role = String(ctx.body?.role || "MEMBER");
       if (!["ADMIN", "MANAGER", "MEMBER"].includes(role)) throw new ApiError(422, "BAD_ROLE", "الدور غير صالح (ADMIN/MANAGER/MEMBER).");
-      const target = one<any>(`SELECT id, full_name FROM users WHERE email = ?`, email);
-      if (!target) throw errors.notFound("لا يوجد مستخدم بهذا البريد — يجب أن يسجل أولاً.");
+      if (!phone) throw new ApiError(422, "BAD_PHONE", "رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.");
+      const target = one<any>(`SELECT id, full_name FROM users WHERE phone = ?`, phone);
+      if (!target) throw errors.notFound("لا يوجد مستخدم بهذا الرقم — يجب أن يسجل أولاً.");
       const exists = one<any>(`SELECT id FROM organization_members WHERE organization_id = ? AND user_id = ?`, ctx.params.id, target.id);
       if (exists) throw new ApiError(409, "ALREADY_MEMBER", "المستخدم عضو بالفعل في هذه المنشأة.");
       const canMessage = role !== "MEMBER" ? 1 : 0;

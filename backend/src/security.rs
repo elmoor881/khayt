@@ -59,6 +59,27 @@ pub fn set_cookie_header(name: &str, value: &str, max_age_days: i64) -> String {
     cookie_header(name, value, max_age_days, true)
 }
 
+/// توحيد رقم موبايل مصري إلى 01[0/1/2/5]+8 أرقام؛ يعيد None إن لم يطابق.
+/// هوية المنصة: رقم الهاتف هو المعرّف الوحيد — لا بريد إلكتروني.
+pub fn normalize_egypt_phone(raw: &str) -> Option<String> {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    let national = if digits.starts_with("0020") {
+        format!("0{}", &digits[4..])
+    } else if digits.starts_with("20") && digits.len() >= 12 {
+        format!("0{}", &digits[2..])
+    } else {
+        digits
+    };
+    if national.len() == 11
+        && national.starts_with("01")
+        && matches!(national.as_bytes()[2], b'0' | b'1' | b'2' | b'5')
+    {
+        Some(national)
+    } else {
+        None
+    }
+}
+
 /// كوكي بخيارات: الجلسة HttpOnly، وتوكن CSRF قابل للقراءة من المتصفح (double-submit — 13)
 pub fn cookie_header(name: &str, value: &str, max_age_days: i64, http_only: bool) -> String {
     let hp = if http_only { "HttpOnly; " } else { "" };
@@ -69,7 +90,7 @@ pub fn cookie_header(name: &str, value: &str, max_age_days: i64, http_only: bool
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct SessionUser {
     pub id: Uuid,
-    pub email: String,
+    pub phone: String,
     pub full_name: String,
     pub user_type: String,
     pub status: String,
@@ -124,7 +145,7 @@ pub async fn require_user(db: &PgPool, headers: &HeaderMap) -> AppResult<Session
 pub async fn resolve_user(db: &PgPool, headers: &HeaderMap) -> Option<SessionUser> {
     let token = parse_cookie(headers, SESSION_COOKIE)?;
     let row: Option<SessionUser> = sqlx::query_as::<_, SessionUser>(
-        "SELECT u.id, u.email, u.full_name, u.user_type, u.status, s.active_org_id
+        "SELECT u.id, u.phone, u.full_name, u.user_type, u.status, s.active_org_id
          FROM user_sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > now()",
     )

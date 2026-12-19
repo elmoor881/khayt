@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 
 export interface SessionUser {
   id: string;
-  email: string;
+  phone: string;
   full_name: string;
   user_type: "WORKER" | "EMPLOYER" | "SERVICE_PROVIDER" | "ADMIN";
   status: string;

@@ -50,10 +50,10 @@ export const adminRoutes: RouteDef[] = [
       const type = ctx.query.get("type");
       const where: string[] = ["1=1"];
       const params: any[] = [];
-      if (q) { where.push(`(u.full_name LIKE ? OR u.email LIKE ?)`); params.push(`%${q}%`, `%${q}%`); }
+      if (q) { where.push(`(u.full_name LIKE ? OR u.phone LIKE ?)`); params.push(`%${q}%`, `%${q}%`); }
       if (type) { where.push(`u.user_type = ?`); params.push(type); }
       const rows = all<any>(
-        `SELECT u.id, u.email, u.full_name, u.user_type, u.status, u.is_demo, u.created_at,
+        `SELECT u.id, u.phone, u.full_name, u.user_type, u.status, u.is_demo, u.created_at,
                 (SELECT COUNT(*) FROM organization_members m WHERE m.user_id = u.id AND m.status='ACTIVE') AS orgs_count
          FROM users u WHERE ${where.join(" AND ")}
          ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
@@ -87,13 +87,13 @@ export const adminRoutes: RouteDef[] = [
       const { page, limit, offset } = pageParams(ctx, 20);
       const q = ctx.query.get("q");
       const rows = all<any>(
-        `SELECT u.id, u.full_name, u.email, u.status, wp.experience_years, wp.rating_avg, wp.rating_count, wp.verified, wp.availability, wp.is_demo,
+        `SELECT u.id, u.full_name, u.phone, u.status, wp.experience_years, wp.rating_avg, wp.rating_count, wp.verified, wp.availability, wp.is_demo,
                 sp.name_ar AS specialty, g.name_ar AS governorate, wp.city
          FROM worker_profiles wp
          JOIN users u ON u.id = wp.user_id
          LEFT JOIN specialties sp ON sp.id = wp.specialty_id
          LEFT JOIN governorates g ON g.id = wp.governorate_id
-         ${q ? "WHERE u.full_name LIKE ? OR u.email LIKE ?" : ""}
+         ${q ? "WHERE u.full_name LIKE ? OR u.phone LIKE ?" : ""}
          ORDER BY wp.verified ASC, wp.rating_avg DESC LIMIT ? OFFSET ?`,
         ...(q ? [`%${q}%`, `%${q}%`] : []), limit, offset
       );

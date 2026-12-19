@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PublicShell, KhaytLogo } from "@/components/shells";
 import { useSession } from "@/components/session";
 import { api } from "@/lib/client";
+import { PHONE_HINT } from "@/lib/phone";
 
 const TYPES = [
   { value: "WORKER", title: "عامل / صنايعي", body: "ملف مهني، استقبال عروض العمل والتقديم على الوظائف والمراسلة مجاناً." },
@@ -16,7 +17,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { refresh } = useSession();
   const [type, setType] = useState("WORKER");
-  const [form, setForm] = useState({ full_name: "", email: "", phone: "", password: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -68,15 +69,10 @@ export default function RegisterPage() {
               <label className="kh-label" htmlFor="full_name">الاسم الكامل</label>
               <input id="full_name" className="kh-input" value={form.full_name} onChange={set("full_name")} required minLength={3} />
             </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="kh-label" htmlFor="email">البريد الإلكتروني</label>
-                <input id="email" className="kh-input" type="email" dir="ltr" value={form.email} onChange={set("email")} required />
-              </div>
-              <div>
-                <label className="kh-label" htmlFor="phone">رقم الهاتف (اختياري)</label>
-                <input id="phone" className="kh-input" type="tel" dir="ltr" value={form.phone} onChange={set("phone")} />
-              </div>
+            <div>
+              <label className="kh-label" htmlFor="phone">رقم الهاتف</label>
+              <input id="phone" className="kh-input" type="tel" dir="ltr" inputMode="numeric" pattern="[0-9+()\- ]{6,20}" placeholder="01012345678" value={form.phone} onChange={set("phone")} required autoComplete="tel" />
+              <div className="text-xs text-slate-400 mt-1">{PHONE_HINT}</div>
             </div>
             <div>
               <label className="kh-label" htmlFor="password">كلمة المرور</label>

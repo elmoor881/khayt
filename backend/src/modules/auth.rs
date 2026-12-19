@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use crate::error::{AppError, AppResult};
 use crate::security::{
     assert_csrf, create_session, destroy_session, hash_password, parse_cookie, rate_limit,
+    normalize_egypt_phone,
     require_org_member, require_user, resolve_user, cookie_header, set_cookie_header,
     switch_session_org,
     verify_password, SESSION_COOKIE, CSRF_COOKIE,
@@ -32,15 +33,12 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
     // Rate limit بسيط على التسجيل
     rate_limit("register").map_err(|e| e)?;
     assert_csrf(&axum::http::Method::POST, "/api/v1/auth/register", &headers)?;
-    let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim().to_lowercase();
+    let phone = normalize_egypt_phone(body.get("phone").and_then(|v| v.as_str()).unwrap_or(""))
+        .ok_or_else(|| AppError::Unprocessable("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.".into()))?;
     let full_name = body.get("full_name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     let user_type = body.get("user_type").and_then(|v| v.as_str()).unwrap_or("");
     let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    let phone = body.get("phone").and_then(|v| v.as_str()).map(|s| s.trim().to_string());
 
-    if !email.contains('@') || email.len() < 5 {
-        return Err(AppError::Unprocessable("البريد الإلكتروني غير صالح.".into()));
-    }
     if full_name.len() < 3 {
         return Err(AppError::Unprocessable("الاسم مطلوب (3 أحرف على الأقل).".into()));
     }
@@ -52,18 +50,18 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
     }
 
     let exists: Option<(uuid::Uuid,)> =
-        sqlx::query_as("SELECT id FROM users WHERE email = $1").bind(&email).fetch_optional(&state.db).await?;
+        sqlx::query_as("SELECT id FROM users WHERE phone = $1").bind(&phone).fetch_optional(&state.db).await?;
     if exists.is_some() {
-        return Err(AppError::Conflict("هذا البريد مسجل بالفعل.".into()));
+        return Err(AppError::Conflict("هذا الرقم مسجل بالفعل.".into()));
     }
 
     let hash = hash_password(password)?;
     let id = uuid::Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO users (id, email, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', false, now(), now())",
+        "INSERT INTO users (id, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 'ACTIVE', false, now(), now())",
     )
-    .bind(id).bind(&email).bind(phone).bind(&hash).bind(&full_name).bind(user_type)
+    .bind(id).bind(&phone).bind(&hash).bind(&full_name).bind(user_type)
     .execute(&state.db).await?;
     sqlx::query("INSERT INTO user_profiles (user_id) VALUES ($1)").bind(id).execute(&state.db).await?;
 
@@ -84,7 +82,7 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
 
     let session = create_session(&state.db, id, None).await?;
     let mut res = (StatusCode::CREATED, JsonRes(json!({
-        "user": { "id": id, "email": email, "full_name": full_name, "user_type": user_type },
+        "user": { "id": id, "phone": phone, "full_name": full_name, "user_type": user_type },
         "csrf_token": session.csrf,
     }))).into_response();
     res.headers_mut().append("set-cookie", set_cookie_header(SESSION_COOKIE, &session.token, 14).parse().unwrap());
@@ -96,14 +94,15 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
 async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     rate_limit("login")?;
     assert_csrf(&axum::http::Method::POST, "/api/v1/auth/login", &headers)?;
-    let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("").trim().to_lowercase();
+    let phone = normalize_egypt_phone(body.get("phone").and_then(|v| v.as_str()).unwrap_or(""))
+        .ok_or_else(|| AppError::BadRequest("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.".into()))?;
     let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
-    if email.is_empty() || password.is_empty() {
-        return Err(AppError::BadRequest("البريد وكلمة المرور مطلوبان.".into()));
+    if password.is_empty() {
+        return Err(AppError::BadRequest("رقم الهاتف وكلمة المرور مطلوبان.".into()));
     }
     let row: Option<(uuid::Uuid, String, String, String, String)> = sqlx::query_as(
-        "SELECT id, password_hash, full_name, user_type::text, status::text FROM users WHERE email = $1",
-    ).bind(&email).fetch_optional(&state.db).await?;
+        "SELECT id, password_hash, full_name, user_type::text, status::text FROM users WHERE phone = $1",
+    ).bind(&phone).fetch_optional(&state.db).await?;
     let (id, hash, full_name, user_type, status) = match row {
         Some(r) => r,
         None => return Err(AppError::Unauthorized("بيانات الدخول غير صحيحة.".into())),
@@ -120,7 +119,7 @@ async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body):
 
     let session = create_session(&state.db, id, org.map(|r| r.0)).await?;
     let mut res = (StatusCode::OK, JsonRes(json!({
-        "user": { "id": id, "email": email, "full_name": full_name, "user_type": user_type },
+        "user": { "id": id, "phone": phone, "full_name": full_name, "user_type": user_type },
         "csrf_token": session.csrf,
     }))).into_response();
     res.headers_mut().append("set-cookie", set_cookie_header(SESSION_COOKIE, &session.token, 14).parse().unwrap());
@@ -149,7 +148,7 @@ async fn me(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<J
                 "organization_id": org_id, "org_name": name, "org_type": t, "role": role, "can_message": can_msg,
             })).collect();
             Ok(JsonRes(json!({ "user": {
-                "id": u.id, "email": u.email, "full_name": u.full_name,
+                "id": u.id, "phone": u.phone, "full_name": u.full_name,
                 "user_type": u.user_type, "status": u.status, "active_org_id": u.active_org_id,
             }, "memberships": ms })))
         }

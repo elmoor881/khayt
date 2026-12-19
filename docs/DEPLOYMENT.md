@@ -28,7 +28,7 @@
 
 أ. ارفع المستودع إلى GitHub.
 ب. Render → **New → Blueprint** → اختر المستودع → سيقرأ `render.yaml` وينشئ قاعدة البيانات + الخادم معاً.
-ج. عند سؤال `ADMIN_EMAIL`: أدخل بريد المدير؛ و`ADMIN_PASSWORD` يولد قيمة (تُعرض مرة واحدة — سجلها ثم غيّرها بعد أول دخول).
+ج. عند سؤال `ADMIN_PHONE`: أدخل هاتف المدير (افتراضياً 01000000000)؛ و`ADMIN_PASSWORD` يولد قيمة (تُعرض مرة واحدة — سجلها ثم غيّرها بعد أول دخول).
 
 ### الطريقة (ب) — يدوياً
 
@@ -39,7 +39,7 @@
 3. Environment Variables:
    - `DATABASE_URL` = رابط قاعدة البيانات الداخلي.
    - الخادم يحترم `PORT` الذي يمرره Render تلقائياً (لا حاجة لضبط يدوي).
-   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` (كلمة مرور قوية).
+   - `ADMIN_PHONE` = 01000000000 (أو هاتفك) / `ADMIN_PASSWORD` (كلمة مرور قوية).
    - `RUST_LOG` = `info`.
 
 عند أول إقلاع يشغّل الخادم التهجيرات (11 ملفاً) ويزرع: الباقات الثلاث + حزم الرسائل + محافظات مصر + التخصصات + حساب إدارة أولي.
@@ -85,11 +85,11 @@
      -d '{"ownerId":"<owner-id>","name":"khayt-db","databaseName":"khayt","user":"khayt","plan":"free","region":"frankfurt","version":"16"}'
    ```
 2. **رابط الاتصال الداخلي**: `GET /v1/postgres/{id}` ← `connection_info` الداخلي — يوضع في `DATABASE_URL`.
-3. **خدمة الخلفية (Rust عبر Docker)**: `POST /v1/services` بمستودع `github.com/elmoor881/khayt` فرع `main`، `env=docker`، `dockerfilePath=./backend/Dockerfile`، `dockerContext=./backend`، `healthCheckPath=/health`، `plan=free`، `region=frankfurt`، و`envVars`: `DATABASE_URL` + `RUST_LOG=info` + `ADMIN_EMAIL`/`ADMIN_PASSWORD` (اتركها فارغة لتوليد كلمة مرور تُطبع في السجل مرة).
+3. **خدمة الخلفية (Rust عبر Docker)**: `POST /v1/services` بمستودع `github.com/elmoor881/khayt` فرع `main`، `env=docker`، `dockerfilePath=./backend/Dockerfile`، `dockerContext=./backend`، `healthCheckPath=/health`، `plan=free`، `region=frankfurt`، و`envVars`: `DATABASE_URL` + `RUST_LOG=info` + `ADMIN_PHONE`/`ADMIN_PASSWORD` (اتركها فارغة لتوليد كلمة مرور تُطبع في السجل مرة).
 4. **تحويل الواجهة الحية إلى وكيل**: `PATCH /v1/services/srv-dciohcs9v7es73c0peb0` بضبط `KHAYT_BACKEND_URL=https://<khayt-backend>.onrender.com` (أدرج envVars القائمة كاملة في الـPATCH) ثم إطلاق deploy.
 5. **التحقق**: `/health` على الخلفية ← `KHAYT OK`، ثم `/api/v1/plans` عبر الواجهة (يعني: متصفح ← وكيل ← Rust ← PostgreSQL).
 
-بديل بلا API: Render ← **New ← Blueprint** ← مستودع `khayt` — سيقرأ `render.yaml` وينشئ القاعدة + الخدمة معاً (يسأل عن `ADMIN_EMAIL`).
+بديل بلا API: Render ← **New ← Blueprint** ← مستودع `khayt` — سيقرأ `render.yaml` وينشئ القاعدة + الخدمة معاً (ADMIN_PHONE مضبوط افتراضياً في render.yaml).
 
 **زر النشر المباشر**: `https://render.com/deploy?repo=https://github.com/elmoor881/khayt`.
 

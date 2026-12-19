@@ -1,0 +1,10 @@
+# سياق بناء نظيف للواجهة — لا يدخل node_modules و.next وبيانات المعاينة في الصورة
+node_modules
+.next
+.data
+*.log
+.env
+.env.local
+tsconfig.tsbuildinfo
+Dockerfile
+.dockerignore

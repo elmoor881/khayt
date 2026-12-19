@@ -87,24 +87,27 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
             .bind(ar).bind(en).execute(db).await?;
     }
 
-    // حساب إدارة أولي — كلمة المرور من متغير البيئة (أو الإعداد الأول)
-    let admin_email = std::env::var("ADMIN_EMAIL").unwrap_or_else(|_| "admin@khayt.local".into());
+    // حساب إدارة أولي — كلمة المرور من متغير البيئة (أو الإعداد الأول) — الهاتف هو المعرّف
+    let admin_phone = std::env::var("ADMIN_PHONE")
+        .ok()
+        .and_then(|v| crate::security::normalize_egypt_phone(&v))
+        .unwrap_or_else(|| "01000000000".to_string());
     let admin_password = std::env::var("ADMIN_PASSWORD").unwrap_or_else(|_| {
         // كلمة مرور عشوائية تُطبع مرة واحدة في السجل — لا تُخزن صريحة
         crate::security::random_hex(8)
     });
-    let exists: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE email = $1")
-        .bind(&admin_email).fetch_optional(db).await?;
+    let exists: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE phone = $1")
+        .bind(&admin_phone).fetch_optional(db).await?;
     if exists.is_none() {
         let hash = hash_password(&admin_password).expect("argon2");
         let id = uuid::Uuid::new_v4();
         sqlx::query(
-            "INSERT INTO users (id, email, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
+            "INSERT INTO users (id, phone, password_hash, full_name, user_type, status, is_demo, created_at, updated_at)
              VALUES ($1, $2, $3, 'إدارة KHAYT', 'ADMIN', 'ACTIVE', false, now(), now())",
-        ).bind(id).bind(&admin_email).bind(&hash).execute(db).await?;
+        ).bind(id).bind(&admin_phone).bind(&hash).execute(db).await?;
         sqlx::query("INSERT INTO admin_permissions (user_id, permission) VALUES ($1, 'SUPER')")
             .bind(id).execute(db).await?;
-        tracing::info!(email = %admin_email, "initial admin created — password printed once above; change it after first login");
+        tracing::info!(phone = %admin_phone, "initial admin created — password printed once above; change it after first login");
     }
 
     // إعدادات النظام الجوهرية — سياسة العمولات مقفلة (القسم السابع)
@@ -160,12 +163,12 @@ async fn list_users(State(state): State<SharedState>, headers: HeaderMap, Query(
     admin(&headers, &state.db).await?;
     let text = q.get("q").and_then(|v| v.as_str()).map(|s| format!("%{s}%"));
     let rows: Vec<(uuid::Uuid, String, String, String, String)> = sqlx::query_as(
-        "SELECT id, email, full_name, user_type::text, status::text FROM users
-         WHERE ($1::text IS NULL OR full_name ILIKE $1 OR email ILIKE $1)
+        "SELECT id, phone, full_name, user_type::text, status::text FROM users
+         WHERE ($1::text IS NULL OR full_name ILIKE $1 OR phone LIKE $1)
          ORDER BY created_at DESC LIMIT 100",
     ).bind(text).fetch_all(&state.db).await?;
-    let users: Vec<Value> = rows.into_iter().map(|(id, email, name, t, s)| json!({
-        "id": id, "email": email, "full_name": name, "user_type": t, "status": s,
+    let users: Vec<Value> = rows.into_iter().map(|(id, phone, name, t, s)| json!({
+        "id": id, "phone": phone, "full_name": name, "user_type": t, "status": s,
     })).collect();
     Ok(JsonRes(json!({ "users": users })))
 }
