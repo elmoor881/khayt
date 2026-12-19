@@ -4,12 +4,14 @@
 
 > **أمان أولاً**: التوكنات التي شاركتها سابقاً في المحادثة اعتُبرت مكشوفة ويجب إبطالها وتدويرها فوراً (GitHub: Personal access tokens → Revoke؛ Render: API Keys → Rotate). **لا تشارك أي توكن في أي محادثة مستقبلاً** — كل ما يلي ينفَّذ من واجهات Render نفسها دون مشاركة أسرار.
 
-## النشر الحي الحالي (2026-12-19)
+## النشر الحي الحالي (2026-12-20) — البنية الكاملة مُفعّلة
 
-- **الواجهة**: <https://khayt-frontend.onrender.com> — خدمة free (frankfurt) بالمحرك المدمج SQLite، تُبذر ببيانات العرض تلقائياً.
-- **نظام رفع الصور v1.1 حي في الإنتاج** منذ دفع `a180cef` (2026-12-19): نُفّذ تحقق قبول كامل عبر API على الموقع الحي — تسجيل عامل ← رفع صورة PNG ← عرضها (200 image/png) ← رفض ملف غير صورة (UNSUPPORTED_IMAGE) ← `/api/v1/plans` (200).
-- **المستودع**: <https://github.com/elmoor881/khayt> — النشر التلقائي مفعّل لكل push (آخر: `a180cef`).
-- **خادم Rust + PostgreSQL** (render.yaml جاهز): يُفعّل فور توفر خانة قاعدة البيانات الحرة الوحيدة في الحساب — مُشغلة حالياً بمشروع آخر (`socialboost-db`، تنتهي 2026-12-28) — راجع القسم 6 أدناه.
+- **الواجهة (الوكيل)**: <https://khayt-frontend.onrender.com> — Next.js حي يعمل **وكيلًا عكسيًا شفافًا** لكل `/api/v1` إلى خادم Rust.
+- **خادم Rust**: <https://khayt-backend.onrender.com> — خدمة free (frankfurt) — **Axum + SQLx + PostgreSQL** حقيقيان داخل الحاوية (Dockerfile.full)، تُطبّق التهجيرات (13) وتُبذر بيانات العرض الموسّعة تلقائياً عند كل إقلاع (SEED_DEMO=1).
+- **المستودع**: <https://github.com/elmoor881/khayt> — النشر التلقائي مفعّل للخدمتين (آخر: c6bd419).
+- **حسابات العرض** (كلمة المرور `Demo!2026`): عامل 01000000002 · مصنع النيل 01000000001 · ورشة الأهرام 01000000010 · خدمات 01000000011. الإدارة: الهاتف 01000000000 بكلمة المرور من `ADMIN_PASSWORD` (تُزامَن عند كل إقلاع).
+- **المحرك المدمج (SQLite)** يبقى للمعاينة المحلية فقط — نفس عقد REST v1 حرفياً؛ تكافؤ الخلفية الآن كامل (139 مقابل 136 مسارًا).
+- **ترقية لاحقة (بعد 2026-12-28)**: عند فراغ خانة القاعدة الحرة — `PATCH` لخدمة الخلفية بضبط `DATABASE_URL` على قاعدة PostgreSQL المدارة (راجع أدناه) بلا أي تغيير كود.
 
 ## المتطلبات (لإعداد كامل جديد)
 
@@ -98,26 +100,23 @@
 - **فلتر التخصص** في صفحة الوظائف (الخادم كان يدعمه `?specialty=`).
 - الإصدار 1.4.0 موحّد (frontend + Cargo) — التفاصيل والنتائج في ACCEPTANCE س15.
 
-## 6) تفعيل البنية الكاملة (PostgreSQL + خادم Rust + الوكيل) عبر API
+## 6) تفعيل البنية الكاملة — مُنجز (2026-12-20)
 
-قيود الحساب: خانة قاعدة بيانات **حرة واحدة** نشطة فقط — مُشغلة بمشروع آخر (`socialboost-db`، تنتهي 2026-12-28). فور توفرها (بعد انتهاء ذلك المثيل أو ترقيته أو حذفته بمعرفة صاحبه) نفّذ بالترتيب (توكن API في `Authorization: Bearer`):
+**المعمارية المفعّلة حياً اليوم** (قيد الحساب: خانة قاعدة PostgreSQL المدارة الحرة الوحيدة مشغولة بمشروع آخر حتى 2026-12-28):
 
-1. **إنشاء القاعدة** — المسار الصحيح `POST /v1/postgres` (وليس `/v1/databases`) وحقل `version` إلزامي:
-   ```bash
-   curl -X POST https://api.render.com/v1/postgres \
-     -H "Authorization: Bearer $RENDER_TOKEN" -H "Content-Type: application/json" \
-     -d '{"ownerId":"<owner-id>","name":"khayt-db","databaseName":"khayt","user":"khayt","plan":"free","region":"frankfurt","version":"16"}'
-   ```
-2. **رابط الاتصال الداخلي**: `GET /v1/postgres/{id}` ← `connection_info` الداخلي — يوضع في `DATABASE_URL`.
-3. **خدمة الخلفية (Rust عبر Docker)**: `POST /v1/services` بمستودع `github.com/elmoor881/khayt` فرع `main`، `env=docker`، `dockerfilePath=./backend/Dockerfile`، `dockerContext=./backend`، `healthCheckPath=/health`، `plan=free`، `region=frankfurt`، و`envVars`: `DATABASE_URL` + `RUST_LOG=info` + `ADMIN_PHONE`/`ADMIN_PASSWORD` (اتركها فارغة لتوليد كلمة مرور تُطبع في السجل مرة).
-4. **تحويل الواجهة الحية إلى وكيل**: `PATCH /v1/services/srv-dciohcs9v7es73c0peb0` بضبط `KHAYT_BACKEND_URL=https://<khayt-backend>.onrender.com` (أدرج envVars القائمة كاملة في الـPATCH) ثم إطلاق deploy.
-5. **التحقق**: `/health` على الخلفية ← `KHAYT OK`، ثم `/api/v1/plans` عبر الواجهة (يعني: متصفح ← وكيل ← Rust ← PostgreSQL).
+1. **`backend/Dockerfile.full`** — صورة إنتاج كاملة: مرحلة بناء Rust ثم حزمة `debian:bookworm` تحوي **PostgreSQL 15 وخادم Rust معاً**؛ `entrypoint-full.sh` يهيّئ عنقوداً محلياً (C locale سريع، fsync=off للعرض) على `127.0.0.1` فقط (غير مكشوف للشبكة إطلاقاً)، ثم يُقلع الخادم الذي يطبّق التهجيرات وبذرة العرض (24 عاملاً/12 وظيفة/4 ورش/3 طلبيات/8 خدمات/149 رسالة مخصصة + 50 احتياطية) ثم يستمع على `PORT`.
+2. **إنشاء الخدمة عبر API**: `POST /v1/services` مع `serviceDetails.envSpecificDetails` (`dockerfilePath=./backend/Dockerfile.full`، `dockerContext=./backend`) + `envVars` عبر `PUT /v1/services/{id}/env-vars` (لاحقِ: متغيرات البيئة تُلتقط عند **إنشاء** النشر — عدّلها ثم أطلق نشراً جديداً).
+3. **تحويل الواجهة إلى وكيل**: `PUT /v1/services/srv-dciohcs9v7es73c0peb0/env-vars` بضبط `KHAYT_BACKEND_URL=https://khayt-backend.onrender.com` ثم إطلاق نشر — تعمل واجهة `/api/v1` وكيلًا شفافًا (كوكيز الجلسة/CSRF بنفس الأصل — بلا CORS).
+4. **سلوك كلمة مرور الإدارة**: تُزامَن من `ADMIN_PASSWORD` عند كل إقلاع (seed_core) — وصول حتمي بعد كل إعادة نشر.
 
-بديل بلا API: Render ← **New ← Blueprint** ← مستودع `khayt` — سيقرأ `render.yaml` وينشئ القاعدة + الخدمة معاً (ADMIN_PHONE مضبوط افتراضياً في render.yaml).
+**الترقية إلى PostgreSQL المدار عند توفر الخانة (بعد 2026-12-28) — بلا تغيير كود**:
+1. إنشاء القاعدة: `POST /v1/postgres` (حقل `version` إلزامي — راجع أعلاه) ثم استخراج `connection_info` الداخلي.
+2. `PUT /v1/services/{khayt-backend-id}/env-vars` بإضافة `DATABASE_URL` (وأزل SEED_DEMO إن أردت قاعدة إنتاج نظيفة) ثم إطلاق نشر — أو تعيين قرص دائم للخدمة لحفظ بيانات الحاوية.
+3. بديل Blueprint بلا API: `render.yaml` الأصلي ما زال جاهزاً (قاعدة مدارة + `backend/Dockerfile`).
 
 **زر النشر المباشر**: `https://render.com/deploy?repo=https://github.com/elmoor881/khayt`.
 
-**بعد النشر — تحقق سريع**: افتح `/api/v1/plans` (200) ثم سجّل دخول حساب عرض عامل وارفع صورة في «ملفي المهني» — ستظهر في ملفه العام فوراً (سيناريو القبول س11 في ACCEPTANCE.md).
+**تحقق سريع بعد أي نشر**: `/health` ← `KHAYT OK`، ثم `/api/v1/plans` عبر الواجهة (يعني: متصفح ← وكيل ← Rust ← PostgreSQL)، ثم مشهد القصة المحاسبية من `/employer/message-balance` لحساب مصنع النيل.
 
 ## استكشاف الأخطاء
 
