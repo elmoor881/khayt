@@ -13,7 +13,7 @@ export function KhaytLogo({ light, compact }: { light?: boolean; compact?: boole
   return (
     <Link href="/" className="flex items-center gap-2.5 font-extrabold text-[1.05rem]" aria-label="KHAYT خيط — الرئيسية">
       <Image
-        src={light ? "/brand/mark-light.png" : "/brand/mark.png"}
+        src={light ? "/brand/mark.svg" : "/brand/mark-light.svg"}
         alt=""
         width={34}
         height={34}
@@ -159,7 +159,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           <div>
             <Link href="/" aria-label="KHAYT خيط — الرئيسية" className="inline-block">
               <Image
-                src="/brand/logo-white.png"
+                src="/brand/logo.svg"
                 alt="KHAYT — خيط"
                 width={176}
                 height={64}
