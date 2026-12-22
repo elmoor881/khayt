@@ -558,3 +558,30 @@ select.kh-input {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ════════════════ تحسينات الإتاحة والاتساق للهوية ════════════════ */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #14a39d;
+  outline-offset: 3px;
+}
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+img, svg {
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  .kh-btn, .kh-card, .kh-nav-link, .kh-side-link {
+    border: 1px solid ButtonText;
+  }
+}
