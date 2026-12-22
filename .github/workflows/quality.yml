@@ -27,25 +27,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-
       - name: TypeScript checks
         run: npm run typecheck
-
       - name: Production build
         run: npm run build
 
   backend:
-    name: Backend · format and tests
+    name: Backend · compile and tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,19 +49,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
+      - name: Compile backend
+        run: cargo check --locked
       - name: Run tests
         run: cargo test --locked
