@@ -24,6 +24,11 @@ export const metadata: Metadata = {
   description:
     "سوق صناعة الملابس والخياطة في مصر — ربط المصانع والورش والعمال وأصحاب العلامات: وظائف، طلبيات إنتاج، تعاقدات مباشرة بلا عمولات.",
   keywords: ["خياطة", "ملابس", "مصانع", "ورش", "وظائف", "طلبيات إنتاج", "مصر", "KHAYT"],
+  icons: {
+    icon: [{ url: "/brand/mark.svg", type: "image/svg+xml" }],
+    shortcut: ["/brand/mark.svg"],
+    apple: [{ url: "/brand/mark-light.svg", type: "image/svg+xml" }],
+  },
 };
 
 export const viewport: Viewport = {
