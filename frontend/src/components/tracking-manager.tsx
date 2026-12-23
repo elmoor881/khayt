@@ -18,6 +18,7 @@ export function TrackingManager() {
   const [config, setConfig] = useState<TrackingConfig | null>(null);
   const [consent, setConsent] = useState<TrackingConsent>("unknown");
   const [ready, setReady] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -72,7 +73,7 @@ export function TrackingManager() {
     if (!ready || !canTrack || !config?.track_page_views) return;
     const w = window as any;
     if (config.google_enabled && config.google_measurement_id && typeof w.gtag === "function") {
-      w.gtag("event", "page_view", { page_path: pathname, page_location: window.location.href });
+      w.gtag("event", "page_view", { page_path: pathname, page_location: window.location.origin + pathname });
     }
     if (config.meta_enabled && config.meta_pixel_id && typeof w.fbq === "function") {
       w.fbq("track", "PageView");
@@ -82,9 +83,11 @@ export function TrackingManager() {
   const chooseConsent = (choice: "accepted" | "rejected") => {
     try { window.localStorage.setItem("khayt_tracking_consent", choice); } catch { /* ignore */ }
     setConsent(choice);
+    setManageOpen(false);
   };
 
-  if (!config || !config.consent_required || consent !== "unknown" || (!config.google_enabled && !config.meta_enabled)) return null;
+  if (!config || !config.consent_required || (!config.google_enabled && !config.meta_enabled)) return null;
+  const showConsent = consent === "unknown" || manageOpen;
   return (
     <aside dir="rtl" className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" aria-label="إعدادات ملفات التتبع">
       <p className="font-bold text-sm text-[#0e2035]">الخصوصية وقياس الزيارات</p>
