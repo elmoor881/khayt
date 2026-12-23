@@ -270,34 +270,12 @@ const RATE_LIMIT_PER_MINUTE: usize = 120;
 
 static RATE_WINDOW: Mutex<Option<HashMap<String, Vec<Instant>>>> = Mutex::new(None);
 
-/// عنوان العميل خلف reverse proxy. نأخذ آخر عنوان في X-Forwarded-For
-/// لأن الوكيل الموثوق يضيف عنوان الاتصال إلى نهاية السلسلة.
-pub fn client_ip(headers: &HeaderMap) -> String {
-    headers
-        .get("x-forwarded-for")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(',').rev().map(str::trim).find(|part| !part.is_empty()))
-        .or_else(|| headers.get("x-real-ip").and_then(|value| value.to_str().ok()).map(str::trim))
-        .filter(|value| !value.is_empty())
-        .unwrap_or("unknown")
-        .to_string()
-}
-
-/// نافذة مستقلة لكل مسار وعنوان عميل؛ لا تسمح محاولة مستخدم بحجب بقية المنصة.
-pub fn rate_limit(key: &str) -> AppResult<()> {
-    let mut guard = RATE_WINDOW
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+pub fn rate_limit(ip: &str) -> AppResult<()> {
+    let mut guard = RATE_WINDOW.lock().unwrap();
     let map = guard.get_or_insert_with(HashMap::new);
     let now = Instant::now();
-
-    // تنظيف المفاتيح القديمة دورياً لمنع نمو الذاكرة بلا حد.
-    if map.len() > 4096 {
-        map.retain(|_, entries| entries.iter().any(|at| now.duration_since(*at).as_secs() < 60));
-    }
-
-    let hits = map.entry(key.to_string()).or_default();
-    hits.retain(|at| now.duration_since(*at).as_secs() < 60);
+    let hits = map.entry(ip.to_string()).or_default();
+    hits.retain(|t| now.duration_since(*t).as_secs() < 60);
     if hits.len() >= RATE_LIMIT_PER_MINUTE {
         return Err(AppError::TooManyRequestsPublic());
     }

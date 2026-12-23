@@ -1,7 +1,7 @@
 "use client";
 import { PublicShell } from "@/components/shells";
 import { FactoryCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { ErrorNote, EmptyState, LoadMore, CardSkeleton } from "@/components/ui";
 import { usePagedList } from "@/lib/use-paged";
 
 export default function FactoriesPage() {
@@ -17,12 +17,16 @@ export default function FactoriesPage() {
         <h1 className="kh-section-title text-[1.35rem]">المصانع والعلامات</h1>
         <p className="text-sm text-slate-500 mt-1">ملفات مصانع وعلامات الملابس على المنصة — الموثّق منها راجعت مستنداتها الإدارة.</p>
         {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
-        {list.initial && <Spinner />}
+        {list.initial && <CardSkeleton count={9} cols="md:grid-cols-2 lg:grid-cols-3" />}
         {list.items.length > 0 && (
           <>
             <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} منشأة</div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {list.items.map((o: any) => <FactoryCard key={o.id} org={o} />)}
+              {list.items.map((o: any, i: number) => (
+                <div key={o.id} className="kh-rise" style={{ "--d": Math.min(i, 12) } as React.CSSProperties}>
+                  <FactoryCard org={o} />
+                </div>
+              ))}
             </div>
             <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>

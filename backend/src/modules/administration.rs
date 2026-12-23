@@ -29,7 +29,6 @@ pub fn router() -> Router<SharedState> {
         .route("/admin/verification", get(list_verification))
         .route("/admin/verification/{id}", put(decide_verification))
         .route("/admin/audit", get(list_audit))
-        .route("/public/tracking", get(public_tracking))
         .route("/admin/settings", get(list_settings))
         .route("/admin/settings/{key}", put(update_setting))
         .route("/admin/notifications", post(broadcast))
@@ -94,7 +93,7 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         .ok()
         .and_then(|v| crate::security::normalize_egypt_phone(&v))
         .unwrap_or_else(|| "01000000000".to_string());
-    // كلمة المرور من البيئة عند الضبط الصريح — وإلا تُولّد مرة واحدة ولا تُسجّل في السجلات
+    // كلمة المرور من البيئة عند الضبط الصريح (بيئات العرض) — وإلا تُولّد مرة واحدة وتُطبع في السجل
     let admin_env_password = std::env::var("ADMIN_PASSWORD").ok().filter(|p| !p.is_empty());
     let admin_password = admin_env_password.clone().unwrap_or_else(|| crate::security::random_hex(8));
     let exists: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE phone = $1")
@@ -114,7 +113,7 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         ).bind(id).bind(&admin_phone).bind(&hash).execute(db).await?;
         sqlx::query("INSERT INTO admin_permissions (user_id, permission) VALUES ($1, 'SUPER')")
             .bind(id).execute(db).await?;
-        tracing::info!(phone = %admin_phone, "initial admin created; retrieve the configured ADMIN_PASSWORD from the hosting secret settings and rotate it after first login");
+        tracing::info!(phone = %admin_phone, "initial admin created — password printed once above; change it after first login");
     }
 
     // إعدادات النظام الجوهرية — سياسة العمولات مقفلة (القسم السابع)
@@ -124,12 +123,6 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         ("renewal_policy", "MANUAL_FIRST", "التجديد الافتراضي"),
         ("plan_change_policy", "IMMEDIATE_NEW_ENTITLEMENT", "سياسة تغيير الباقة (5.12)"),
         ("commission_policy", "NEVER", "لا عمولات على أي تعامل — سياسة ثابتة في منطق الأعمال (القسم السابع)"),
-        ("analytics_google_enabled", "false", "تفعيل Google Analytics 4"),
-        ("analytics_google_measurement_id", "", "معرّف قياس Google Analytics 4 — يبدأ بـ G-"),
-        ("analytics_meta_enabled", "false", "تفعيل Meta Pixel"),
-        ("analytics_meta_pixel_id", "", "معرّف Meta Pixel الرقمي"),
-        ("analytics_consent_required", "true", "طلب موافقة الزائر قبل تشغيل أدوات التتبع"),
-        ("analytics_track_page_views", "true", "تسجيل مشاهدات الصفحات"),
     ] {
         sqlx::query("INSERT INTO system_settings (key, value, description, updated_at) VALUES ($1, $2, $3, now()) ON CONFLICT (key) DO NOTHING")
             .bind(key).bind(value).bind(desc).execute(db).await?;
@@ -436,25 +429,11 @@ async fn list_audit(State(state): State<SharedState>, headers: HeaderMap) -> App
     Ok(JsonRes(json!({ "audit_logs": logs })))
 }
 
-async fn public_tracking(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
-    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM system_settings").fetch_all(&state.db).await?;
-    let value = |key: &str| rows.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default();
-    let enabled = |key: &str| value(key) == "true";
-    Ok(JsonRes(json!({
-        "google_enabled": enabled("analytics_google_enabled"),
-        "google_measurement_id": value("analytics_google_measurement_id"),
-        "meta_enabled": enabled("analytics_meta_enabled"),
-        "meta_pixel_id": value("analytics_meta_pixel_id"),
-        "consent_required": enabled("analytics_consent_required"),
-        "track_page_views": enabled("analytics_track_page_views"),
-    })))
-}
-
 async fn list_settings(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
     admin(&headers, &state.db).await?;
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as("SELECT key, value, description, updated_at::text FROM system_settings ORDER BY key")
+    let rows: Vec<(String, String, String)> = sqlx::query_as("SELECT key, value, description FROM system_settings ORDER BY key")
         .fetch_all(&state.db).await?;
-    let settings: Vec<Value> = rows.into_iter().map(|(k, v, d, updated_at)| json!({ "key": k, "value": v, "description": d, "updated_at": updated_at })).collect();
+    let settings: Vec<Value> = rows.into_iter().map(|(k, v, d)| json!({ "key": k, "value": v, "description": d })).collect();
     Ok(JsonRes(json!({ "settings": settings })))
 }
 
@@ -466,33 +445,13 @@ async fn update_setting(State(state): State<SharedState>, headers: HeaderMap, Pa
         return Err(AppError::Forbidden("سياسة العمولات ثابتة (لا عمولات أبداً) — غير قابلة للتعديل.".into()));
     }
     let value = body.get("value").and_then(|v| v.as_str()).unwrap_or("");
-    if value.is_empty() && !matches!(key.as_str(), "analytics_google_measurement_id" | "analytics_meta_pixel_id") {
+    if value.is_empty() {
         return Err(AppError::Unprocessable("القيمة مطلوبة.".into()));
     }
     if key == "search_weights" {
         if serde_json::from_str::<Value>(value).is_err() {
             return Err(AppError::Unprocessable("أوزان البحث يجب أن تكون JSON صالحاً.".into()));
         }
-    }
-    if key == "analytics_google_enabled" && value == "true" {
-        let id: Option<(String,)> = sqlx::query_as("SELECT value FROM system_settings WHERE key = $1").bind("analytics_google_measurement_id").fetch_optional(&state.db).await?;
-        if id.map(|row| !row.0.is_empty()) != Some(true) { return Err(AppError::Unprocessable("أدخل Measurement ID قبل تفعيل Google Analytics.".into())); }
-    }
-    if key == "analytics_meta_enabled" && value == "true" {
-        let id: Option<(String,)> = sqlx::query_as("SELECT value FROM system_settings WHERE key = $1").bind("analytics_meta_pixel_id").fetch_optional(&state.db).await?;
-        if id.map(|row| !row.0.is_empty()) != Some(true) { return Err(AppError::Unprocessable("أدخل Pixel ID قبل تفعيل Meta Pixel.".into())); }
-    }
-    match key.as_str() {
-        "analytics_google_enabled" | "analytics_meta_enabled" | "analytics_consent_required" | "analytics_track_page_views" if value != "true" && value != "false" => {
-            return Err(AppError::Unprocessable("قيمة إعداد التتبع يجب أن تكون true أو false.".into()));
-        }
-        "analytics_google_measurement_id" if !value.is_empty() && !(value.starts_with("G-") && value.len() <= 32 && value[2..].chars().all(|c| c.is_ascii_alphanumeric() || (c as u32) == 45)) => {
-            return Err(AppError::Unprocessable("معرّف Google Analytics غير صالح؛ يجب أن يبدأ بـ G-.".into()));
-        }
-        "analytics_meta_pixel_id" if !value.is_empty() && !(value.len() >= 5 && value.len() <= 24 && value.chars().all(|c| c.is_ascii_digit())) => {
-            return Err(AppError::Unprocessable("معرّف Meta Pixel يجب أن يتكون من 5 إلى 24 رقماً.".into()));
-        }
-        _ => {}
     }
     sqlx::query("UPDATE system_settings SET value = $1, updated_at = now() WHERE key = $2")
         .bind(value).bind(&key).execute(&state.db).await?;

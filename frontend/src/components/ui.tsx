@@ -1,6 +1,6 @@
 "use client";
 // ====== مكونات واجهة أساسية مشتركة ======
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
 export function Badge({ tone = "slate", children }: { tone?: "navy" | "teal" | "green" | "amber" | "red" | "slate"; children: ReactNode }) {
   const tones: Record<string, string> = {
@@ -70,22 +70,127 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function LoadMore({ shown, total, busy, onClick }: { shown: number; total: number; busy?: boolean; onClick: () => void }) {
-  if (busy) {
-    return (
-      <div className="text-center mt-6">
-        <button className="kh-btn kh-btn-outline" disabled>جارٍ التحميل…</button>
-      </div>
+export function LoadMore({ shown, total, busy, onClick, auto = true }: { shown: number; total: number; busy?: boolean; onClick: () => void; auto?: boolean }) {
+  // الحركات قبل أي return مبكر (قواعد Hooks)
+  const sentinel = useRef<HTMLDivElement>(null);
+  const onClickRef = useRef(onClick);
+  onClickRef.current = onClick;
+  const done = shown >= total || total === 0;
+  useEffect(() => {
+    if (!auto || busy || done || !sentinel.current) return;
+    const io = new IntersectionObserver(
+      (es) => { if (es[0]?.isIntersecting) onClickRef.current(); },
+      { rootMargin: "600px 0px" },
     );
-  }
-  if (shown >= total || total === 0) return null;
+    io.observe(sentinel.current);
+    return () => io.disconnect();
+  }, [auto, busy, done]);
+  if (done) return null;
   const arNum = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
   return (
-    <div className="text-center mt-6">
-      <button className="kh-btn kh-btn-outline" onClick={onClick}>
-        تحميل المزيد — {arNum(shown)} من {arNum(total)}
-      </button>
+    <div className="mt-6">
+      <div ref={sentinel} aria-hidden className="h-px" />
+      <div className="text-center">
+        {busy ? (
+          <div className="inline-flex items-center gap-2.5 text-slate-500 text-sm" role="status" aria-live="polite">
+            <span className="inline-block w-4 h-4 border-[3px] border-[#0e2035]/12 border-t-[#14a39d] rounded-full animate-spin" aria-hidden />
+            جارٍ جلب المزيد…
+          </div>
+        ) : (
+          <button className="kh-btn kh-btn-outline" onClick={onClick} aria-label={`تحميل المزيد، المعروض ${shown} من ${total}`}>
+            <span aria-hidden className="text-[0.7rem]">⌄</span>
+            تحميل المزيد — {arNum(shown)} من {arNum(total)}
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/* ── بطاقات هيكل وامضة أثناء التحميل الأول — تحفذز إدراك سرعة الصفحة ── */
+export function CardSkeleton({ count = 6, cols = "md:grid-cols-2" }: { count?: number; cols?: string }) {
+  const lines = ["w-2/3", "w-1/2", "w-5/6"];
+  return (
+    <div className={`grid ${cols} gap-4`} aria-busy="true" aria-live="polite" role="status">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="kh-card p-4 kh-rise" style={{ "--d": i } as React.CSSProperties}>
+          <div className="flex items-center gap-2.5">
+            <span className="kh-skeleton w-9 h-9 rounded-[12px]" />
+            <div className="flex-1">
+              <span className="kh-skeleton block h-3.5 rounded-md w-2/3" />
+              <span className="kh-skeleton block h-2.5 rounded-md w-1/2 mt-2" />
+            </div>
+          </div>
+          <div className="flex gap-1.5 mt-3.5">
+            {lines.map((w, k) => <span key={k} className={`kh-skeleton h-4.5 rounded-md ${w}`} style={{ height: "1.1rem" }} />)}
+          </div>
+          <span className="kh-skeleton block h-3 rounded-md mt-3.5 w-5/6" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── ظهور عند التمرير: يضبط data-vis عند دخول مجال الرؤية (مرة واحدة) ── */
+export function Reveal({ children, d = 0, className = "" }: { children: ReactNode; d?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [vis, setVis] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const io = new IntersectionObserver(
+      (es) => { if (es[0]?.isIntersecting) { setVis(true); io.disconnect(); } },
+      { rootMargin: "-40px 0px" },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={`kh-reveal ${className}`} data-vis={vis ? "1" : "0"} style={{ "--d": d } as React.CSSProperties}>
+      {children}
+    </div>
+  );
+}
+
+/* ── عدّاد حيّ يتصاعد من ٠ إلى القيمة — لأرقام البطل ولوحات الإحصاء ── */
+export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!value) { setN(0); return; }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { setN(value); return; }
+    const t0 = performance.now();
+    const dur = 900;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / dur);
+      // تخفيف خروج: بطيء في البداية والنهاية
+      const eased = 1 - Math.pow(1 - p, 3);
+      setN(Math.round(value * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span className="kh-stat-value">{new Intl.NumberFormat("ar-EG").format(n)}{suffix}</span>;
+}
+
+/* ── زر العودة للأعلى — يظهر بعد التمرير ٦٠٠ بكسل ── */
+export function ScrollTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShow(window.scrollY > 600);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  if (!show) return null;
+  return (
+    <button className="kh-scrolltop" aria-label="العودة إلى أعلى الصفحة" title="العودة للأعلى"
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 19V5M5 12l7-7 7 7" />
+      </svg>
+    </button>
   );
 }
 
@@ -162,8 +267,8 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-[#0e2035]/45 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-anim-in shadow-[var(--shadow-lg)]`}>
+      <div className="absolute inset-0 bg-[#0e2035]/45 backdrop-blur-sm kh-anim-in" onClick={onClose} />
+      <div className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-pop-in shadow-[var(--shadow-lg)]`}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="kh-section-title !text-[1.05rem]">{title}</h2>
           <button onClick={onClose} className="kh-icon-btn" aria-label="إغلاق">×</button>
@@ -189,8 +294,15 @@ export function ConfirmBar({ message, onConfirm, onCancel, busy, danger }: { mes
 export function Toast({ message, tone = "green" }: { message: string; tone?: "green" | "red" }) {
   if (!message) return null;
   return (
-    <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] kh-card px-4 py-3 text-[0.85rem] font-bold ${tone === "green" ? "text-[#0e7a4f]" : "text-[#dc4545]"} shadow-[var(--shadow-lg)] kh-anim-in`} role="status">
-      {message}
+    <div
+      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] kh-card px-4 py-3 text-[0.85rem] font-bold ${tone === "green" ? "text-[#0e7a4f]" : "text-[#dc4545]"} shadow-[var(--shadow-lg)]`}
+      style={{ animation: "kh-toast-in 0.3s cubic-bezier(0.22,1,0.36,1)" }}
+      role="status" aria-live="assertive"
+    >
+      <span className="inline-flex items-center gap-2">
+        <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${tone === "green" ? "bg-[#0e7a4f]" : "bg-[#dc4545]"}`} />
+        {message}
+      </span>
     </div>
   );
 }

@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, Cairo } from "next/font/google";
 import { SessionProvider } from "@/components/session";
 import { ServiceWorkerRegistrar } from "@/components/sw-register";
-import { TrackingManager } from "@/components/tracking-manager";
 import "./globals.css";
 
 const ibmPlexArabic = IBM_Plex_Sans_Arabic({
@@ -18,6 +17,7 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://khayt-frontend.onrender.com"),
   title: {
     default: "KHAYT | خيط — كل مهارة تجد فرصتها",
     template: "%s | KHAYT خيط",
@@ -25,11 +25,6 @@ export const metadata: Metadata = {
   description:
     "سوق صناعة الملابس والخياطة في مصر — ربط المصانع والورش والعمال وأصحاب العلامات: وظائف، طلبيات إنتاج، تعاقدات مباشرة بلا عمولات.",
   keywords: ["خياطة", "ملابس", "مصانع", "ورش", "وظائف", "طلبيات إنتاج", "مصر", "KHAYT"],
-  icons: {
-    icon: [{ url: "/brand/mark.svg", type: "image/svg+xml" }],
-    shortcut: ["/brand/mark.svg"],
-    apple: [{ url: "/brand/mark-light.svg", type: "image/svg+xml" }],
-  },
 };
 
 export const viewport: Viewport = {
@@ -46,7 +41,6 @@ export default function RootLayout({
       <body className="font-sans">
         <SessionProvider>{children}</SessionProvider>
         <ServiceWorkerRegistrar />
-        <TrackingManager />
       </body>
     </html>
   );

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { WorkshopCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { ErrorNote, EmptyState, LoadMore, CardSkeleton } from "@/components/ui";
 import { api } from "@/lib/client";
 import { usePagedList } from "@/lib/use-paged";
 
@@ -58,12 +58,16 @@ export default function WorkshopsPage() {
         </div>
 
         {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
-        {list.initial && <Spinner />}
+        {list.initial && <CardSkeleton count={9} cols="md:grid-cols-2 lg:grid-cols-3" />}
         {list.items.length > 0 && (
           <>
             <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} ورشة</div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {list.items.map((w: any) => <WorkshopCard key={w.id} w={w} />)}
+              {list.items.map((w: any, i: number) => (
+                <div key={w.id} className="kh-rise" style={{ "--d": Math.min(i, 12) } as React.CSSProperties}>
+                  <WorkshopCard w={w} />
+                </div>
+              ))}
             </div>
             <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>

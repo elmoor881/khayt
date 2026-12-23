@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { JobCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { ErrorNote, EmptyState, LoadMore, CardSkeleton } from "@/components/ui";
 import { api } from "@/lib/client";
 import { usePagedList } from "@/lib/use-paged";
 
@@ -62,12 +62,16 @@ export default function JobsPage() {
         </div>
 
         {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
-        {list.initial && <Spinner />}
+        {list.initial && <CardSkeleton count={6} />}
         {list.items.length > 0 && (
           <>
             <div className="text-sm text-slate-500 my-4">{new Intl.NumberFormat("ar-EG").format(list.total)} وظيفة</div>
             <div className="grid md:grid-cols-2 gap-4">
-              {list.items.map((j: any) => <JobCard key={j.id} job={j} />)}
+              {list.items.map((j: any, i: number) => (
+                <div key={j.id} className="kh-rise" style={{ "--d": Math.min(i, 12) } as React.CSSProperties}>
+                  <JobCard job={j} />
+                </div>
+              ))}
             </div>
             <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>

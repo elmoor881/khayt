@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { api } from "@/lib/client";
-import { Spinner } from "@/components/ui";
+import { Spinner, Reveal, CountUp } from "@/components/ui";
 
 const FEATURES = [
   { icon: "💼", title: "وظائف بكل الأنواع", body: "دوام كامل وجزئي، يومية، بالقطعة، مؤقت وموسمي — لكل تخصص في الخياطة والملابس." },
@@ -87,8 +87,8 @@ export default function HomePage() {
                   : Array.from({ length: 4 }, () => ({ v: null as number | null, l: "…", h: "#" }))
                 ).map(({ v, l, h }, i) => (
                   <Link key={i} href={h} className="kh-glass-on-dark !rounded-[14px] px-3.5 py-3 hover:bg-white/20 transition group">
-                    <div className="kh-stat-value text-[1.35rem] font-extrabold text-white group-hover:text-[#8ae8e3] transition">
-                      {v === null ? "—" : new Intl.NumberFormat("ar-EG").format(v || 0)}
+                    <div className="text-[1.35rem] font-extrabold text-white group-hover:text-[#8ae8e3] transition">
+                      {v === null ? "—" : <CountUp value={v} />}
                     </div>
                     <div className="text-[0.68rem] text-white/55 mt-0.5">{l}</div>
                   </Link>
@@ -125,12 +125,14 @@ export default function HomePage() {
       <section className="max-w-6xl mx-auto px-4 py-12">
         <h2 className="kh-section-title text-[1.3rem]">ماذا تجد على خيط؟</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="kh-card kh-card-hover !p-[1.1rem]">
-              <div className="w-10 h-10 rounded-[13px] grid place-items-center text-xl bg-white/70 border border-white/60 shadow-[var(--shadow-sm)]" aria-hidden>{f.icon}</div>
-              <h3 className="font-extrabold text-[#0e2035] mt-3 text-[0.92rem]">{f.title}</h3>
-              <p className="text-[0.8rem] text-slate-500 leading-relaxed mt-1.5 kh-truncate-2">{f.body}</p>
-            </div>
+          {FEATURES.map((f, i) => (
+            <Reveal key={f.title} d={i}>
+              <div className="kh-card kh-card-hover !p-[1.1rem] h-full">
+                <div className="w-10 h-10 rounded-[13px] grid place-items-center text-xl bg-white/70 border border-white/60 shadow-[var(--shadow-sm)]" aria-hidden>{f.icon}</div>
+                <h3 className="font-extrabold text-[#0e2035] mt-3 text-[0.92rem]">{f.title}</h3>
+                <p className="text-[0.8rem] text-slate-500 leading-relaxed mt-1.5 kh-truncate-2">{f.body}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -141,12 +143,14 @@ export default function HomePage() {
         <div className="relative max-w-6xl mx-auto px-4 py-12">
           <h2 className="kh-section-title text-[1.3rem]">ثلاث خطوات فقط</h2>
           <div className="grid md:grid-cols-3 gap-3.5 mt-6">
-            {STEPS.map((s) => (
-              <div key={s.n} className="kh-card kh-card-hover p-5 text-center">
-                <div className="mx-auto w-9 h-9 rounded-full grid place-items-center text-[0.82rem] font-extrabold text-white shadow-[var(--shadow-glow-teal)]" style={{ background: "linear-gradient(180deg,#17b3ac,#0f8b86)" }}>{s.n}</div>
-                <h3 className="font-extrabold mt-3 text-[#0e2035] text-[0.92rem]">{s.title}</h3>
-                <p className="text-[0.8rem] text-slate-500 mt-1.5 leading-relaxed">{s.body}</p>
-              </div>
+            {STEPS.map((s, i) => (
+              <Reveal key={s.n} d={i}>
+                <div className="kh-card kh-card-hover p-5 text-center h-full">
+                  <div className="mx-auto w-9 h-9 rounded-full grid place-items-center text-[0.82rem] font-extrabold text-white shadow-[var(--shadow-glow-teal)]" style={{ background: "linear-gradient(180deg,#17b3ac,#0f8b86)" }}>{s.n}</div>
+                  <h3 className="font-extrabold mt-3 text-[#0e2035] text-[0.92rem]">{s.title}</h3>
+                  <p className="text-[0.8rem] text-slate-500 mt-1.5 leading-relaxed">{s.body}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -189,7 +193,7 @@ export default function HomePage() {
 function StatCell({ value, label, href }: { value: number; label: string; href: string }) {
   return (
     <Link href={href} className="rounded-[13px] py-2.5 px-1 hover:bg-white/60 transition">
-      <div className="kh-stat-value text-[1.15rem] font-extrabold text-[#0e2035]">{new Intl.NumberFormat("ar-EG").format(value || 0)}</div>
+      <div className="text-[1.15rem] font-extrabold text-[#0e2035]"><CountUp value={value} /></div>
       <div className="text-[0.66rem] text-slate-500 mt-0.5">{label}</div>
     </Link>
   );

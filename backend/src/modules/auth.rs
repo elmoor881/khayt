@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
 use crate::security::{
-    assert_csrf, client_ip, create_session, destroy_session, hash_password, parse_cookie, rate_limit,
+    assert_csrf, create_session, destroy_session, hash_password, parse_cookie, rate_limit,
     normalize_egypt_phone, assert_login_allowed, record_login_outcome, sha256_hex,
     require_org_member, require_user, resolve_user, cookie_header, set_cookie_header,
     switch_session_org, verify_password, SESSION_COOKIE, CSRF_COOKIE,
@@ -30,9 +30,8 @@ fn json_from_headers_bad() -> AppError {
 }
 
 async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
-    // حد مستقل لكل عنوان عميل حتى لا يؤثر مستخدم على بقية المنصة.
-    let ip = client_ip(&headers);
-    rate_limit(&format!("register:{ip}"))?;
+    // Rate limit بسيط على التسجيل
+    rate_limit("register").map_err(|e| e)?;
     assert_csrf(&axum::http::Method::POST, "/api/v1/auth/register", &headers)?;
     let phone = normalize_egypt_phone(body.get("phone").and_then(|v| v.as_str()).unwrap_or(""))
         .ok_or_else(|| AppError::Unprocessable("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.".into()))?;
@@ -93,8 +92,7 @@ async fn register(State(state): State<SharedState>, headers: HeaderMap, Json(bod
 }
 
 async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
-    let ip = client_ip(&headers);
-    rate_limit(&format!("login:{ip}"))?;
+    rate_limit("login")?;
     assert_csrf(&axum::http::Method::POST, "/api/v1/auth/login", &headers)?;
     let phone = normalize_egypt_phone(body.get("phone").and_then(|v| v.as_str()).unwrap_or(""))
         .ok_or_else(|| AppError::BadRequest("رقم الهاتف غير صالح — أدخل موبايل مصري مثل 01012345678.".into()))?;
@@ -103,6 +101,7 @@ async fn login(State(state): State<SharedState>, headers: HeaderMap, Json(body):
         return Err(AppError::BadRequest("رقم الهاتف وكلمة المرور مطلوبان.".into()));
     }
     // حماية التخمين: تحقق الحدود قبل أي تنفيذ للتحقق (لا يكشف وجود الحساب)
+    let ip = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).unwrap_or("").split(',').next().unwrap_or("").trim().to_string();
     assert_login_allowed(&state.db, &phone, &ip).await?;
     let row: Option<(uuid::Uuid, String, String, String, String)> = sqlx::query_as(
         "SELECT id, password_hash, full_name, user_type::text, status::text FROM users WHERE phone = $1",

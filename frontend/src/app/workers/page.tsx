@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/shells";
 import { WorkerCard } from "@/components/cards";
-import { Spinner, ErrorNote, EmptyState, LoadMore } from "@/components/ui";
+import { ErrorNote, EmptyState, LoadMore, CardSkeleton } from "@/components/ui";
 import { api } from "@/lib/client";
 import { usePagedList } from "@/lib/use-paged";
 
@@ -98,14 +98,18 @@ export default function WorkersPage() {
         </details>
 
         {list.error && <ErrorNote message={list.error} onRetry={() => (list.items.length ? list.loadMore() : list.search())} />}
-        {list.initial && <Spinner />}
+        {list.initial && <CardSkeleton count={9} cols="md:grid-cols-2 lg:grid-cols-3" />}
         {list.items.length > 0 && (
           <>
             <div className="flex items-center justify-between my-4">
               <span className="text-sm text-slate-500">{new Intl.NumberFormat("ar-EG").format(list.total)} عامل · الترتيب: درجة المطابقة</span>
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {list.items.map((w: any) => <WorkerCard key={w.user_id} worker={w} score={w.score} />)}
+              {list.items.map((w: any, i: number) => (
+                <div key={w.user_id} className="kh-rise" style={{ "--d": Math.min(i, 12) } as React.CSSProperties}>
+                  <WorkerCard worker={w} score={w.score} />
+                </div>
+              ))}
             </div>
             <LoadMore shown={list.items.length} total={list.total} busy={list.busy && !list.initial} onClick={list.loadMore} />
           </>

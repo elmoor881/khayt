@@ -18,7 +18,8 @@
   --color-success: #16a36a;
   --color-warning: #e9a23b;
   --color-danger: #dc4545;
-  --font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", system-ui, sans-serif;
+  /* الخط الذاتي الاستضافة عبر next/font — المتغيران يُضبطان على <html> في layout.tsx */
+  --font-sans: var(--font-ibm-plex), var(--font-cairo), "Segoe UI", system-ui, sans-serif;
 
   /* مقياس نصف القطر الموحد */
   --radius-xs: 8px;
@@ -526,6 +527,58 @@ select.kh-input {
   animation: kh-fade-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ── انتقال الصفحات: template.tsx الجذر يُعاد تركيبه عند كل تنقّل ── */
+@keyframes kh-page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kh-page {
+  animation: kh-page-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── دخول متدرّج لعناصر القوائم: خذ رقم الترتيب في --d (يُسقّف بـ 12 عند الاستخدام) ── */
+@keyframes kh-rise-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.kh-rise {
+  animation: kh-rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--d, 0) * 45ms);
+  min-width: 0;
+}
+
+/* ── ظهور عند التمرير (مكوّن Reveal يضبط data-vis عند دخول مجال الرؤية) ── */
+.kh-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--d, 0) * 70ms);
+}
+.kh-reveal[data-vis="1"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── لوحة سفلية تنزلق من أسفل (لوحة «المزيد» للجوال) ── */
+@keyframes kh-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.kh-sheet-in { animation: kh-sheet-in 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ── توست: يطلع من الأسفل ويستقر فوق شريط الجوال ── */
+@keyframes kh-toast-in {
+  from { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* ── نافذة مشروط: قفزة لطيفة بدل الظهور المفاجئ ── */
+@keyframes kh-pop-in {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.kh-pop-in { animation: kh-pop-in 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+
 @keyframes kh-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-7px); }
@@ -549,6 +602,52 @@ select.kh-input {
 }
 .kh-typing-dot { animation: kh-pulse-dot 1.2s infinite; }
 
+/* ── لمعة تمرّ فوق الأزرار الرئيسية عند التحويم ── */
+.kh-btn { position: relative; overflow: hidden; }
+.kh-btn-primary::after,
+.kh-btn-teal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
+  transform: translateX(-130%);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kh-btn-primary:hover:not(:disabled)::after,
+.kh-btn-teal:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+/* ── زر العودة للأعلى (يظهر بعد عمق تمرير) ── */
+.kh-scrolltop {
+  position: fixed;
+  bottom: calc(1.6rem + env(safe-area-inset-bottom, 0px));
+  inset-inline-start: 1.25rem;
+  z-index: 44;
+  width: 2.7rem;
+  height: 2.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--color-navy);
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(14, 32, 53, 0.12);
+  box-shadow: var(--shadow-md);
+  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.kh-scrolltop:hover {
+  border-color: rgba(20, 163, 157, 0.5);
+  transform: translateY(-2px);
+}
+.kh-scrolltop:active { transform: scale(0.92); }
+@media (max-width: 767px) {
+  .kh-scrolltop { bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* احترام تفضيل تقليل الحركة */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -557,31 +656,5 @@ select.kh-input {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-
-/* ════════════════ تحسينات الإتاحة والاتساق للهوية ════════════════ */
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid #14a39d;
-  outline-offset: 3px;
-}
-:where(button, input, select, textarea) {
-  font: inherit;
-}
-img, svg {
-  max-width: 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-@media (forced-colors: active) {
-  .kh-btn, .kh-card, .kh-nav-link, .kh-side-link {
-    border: 1px solid ButtonText;
-  }
+  .kh-reveal { opacity: 1; transform: none; }
 }

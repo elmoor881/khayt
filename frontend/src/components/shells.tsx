@@ -6,14 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, ReactNode } from "react";
 import { useSession } from "./session";
 import { api, timeAgo } from "@/lib/client";
-import { Badge } from "./ui";
+import { Badge, ScrollTop } from "./ui";
 
 /* ── الشعار الرسمي — علامة خيط من أصول الهوية المعتمدة ── */
 export function KhaytLogo({ light, compact }: { light?: boolean; compact?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5 font-extrabold text-[1.05rem]" aria-label="KHAYT خيط — الرئيسية">
       <Image
-        src={light ? "/brand/mark.svg" : "/brand/mark-light.svg"}
+        src={light ? "/brand/mark-light.png" : "/brand/mark.png"}
         alt=""
         width={34}
         height={34}
@@ -91,7 +91,7 @@ function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل الكاملة">
       <button className="absolute inset-0 bg-[#0e2035]/40 backdrop-blur-sm" onClick={onClose} aria-label="إغلاق" />
-      <div className="absolute inset-x-0 bottom-0 kh-glass-dark rounded-t-[26px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0))] kh-anim-in shadow-[0_-12px_48px_rgba(14,32,53,0.35)] max-h-[82vh] overflow-y-auto">
+      <div className="absolute inset-x-0 bottom-0 kh-glass-dark rounded-t-[26px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0))] kh-sheet-in shadow-[0_-12px_48px_rgba(14,32,53,0.35)] max-h-[82vh] overflow-y-auto">
         <div className="mx-auto w-10 h-1.5 rounded-full bg-white/25 mb-4" aria-hidden />
         <div className="grid grid-cols-2 gap-2.5">
           {PUBLIC_NAV.map(([href, label]) => (
@@ -159,7 +159,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           <div>
             <Link href="/" aria-label="KHAYT خيط — الرئيسية" className="inline-block">
               <Image
-                src="/brand/logo.svg"
+                src="/brand/logo-white.png"
                 alt="KHAYT — خيط"
                 width={176}
                 height={64}
@@ -200,6 +200,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       {/* شريط سفلي للجوال + لوحة المزيد */}
       <BottomNav moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
       <MobileMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <ScrollTop />
     </div>
   );
 }
@@ -410,8 +411,9 @@ export function AppShell({ role, children }: { role: "worker" | "employer" | "ad
             </div>
           </div>
         </header>
-        <main className="p-3.5 md:p-6 max-w-6xl w-full mx-auto kh-anim-in">{children}</main>
+        <main className="p-3.5 md:p-6 max-w-6xl w-full mx-auto">{children}</main>
       </div>
+      <ScrollTop />
     </div>
   );
 }
