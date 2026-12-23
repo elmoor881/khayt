@@ -859,6 +859,8 @@ export const adminRoutes: RouteDef[] = [
       if (["analytics_google_enabled", "analytics_meta_enabled", "analytics_consent_required", "analytics_track_page_views"].includes(setting.key) && !["true", "false"].includes(value)) {
         throw new ApiError(422, "BAD_ANALYTICS_FLAG", "قيمة إعداد التتبع يجب أن تكون true أو false.");
       }
+      if (setting.key === "analytics_google_enabled" && value === "true" && !one<any>("SELECT value FROM system_settings WHERE key = ?", "analytics_google_measurement_id")?.value) throw new ApiError(422, "MISSING_GOOGLE_ID", "أدخل Measurement ID قبل تفعيل Google Analytics.");
+      if (setting.key === "analytics_meta_enabled" && value === "true" && !one<any>("SELECT value FROM system_settings WHERE key = ?", "analytics_meta_pixel_id")?.value) throw new ApiError(422, "MISSING_META_ID", "أدخل Pixel ID قبل تفعيل Meta Pixel.");
       if (setting.key === "analytics_google_measurement_id" && value && !/^G-[A-Z0-9-]{1,30}$/i.test(value)) {
         throw new ApiError(422, "BAD_GOOGLE_ID", "معرّف Google Analytics غير صالح؛ يجب أن يبدأ بـ G-.");
       }
