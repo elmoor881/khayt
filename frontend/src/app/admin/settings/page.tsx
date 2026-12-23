@@ -40,8 +40,8 @@ export default function AdminSettings() {
   const saveTracking = async () => {
     setTrackingBusy(true); setMsg("");
     const values: [string, string][] = [
-      ["analytics_google_enabled", String(tracking.googleEnabled)], ["analytics_google_measurement_id", tracking.googleId.trim()],
-      ["analytics_meta_enabled", String(tracking.metaEnabled)], ["analytics_meta_pixel_id", tracking.metaId.trim()],
+      ["analytics_google_measurement_id", tracking.googleId.trim()], ["analytics_meta_pixel_id", tracking.metaId.trim()],
+      ["analytics_google_enabled", String(tracking.googleEnabled)], ["analytics_meta_enabled", String(tracking.metaEnabled)],
       ["analytics_consent_required", String(tracking.consentRequired)], ["analytics_track_page_views", String(tracking.pageViews)],
     ];
     try {
