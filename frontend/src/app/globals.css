@@ -510,11 +510,36 @@ select.kh-input {
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(14, 32, 53, 0.35); }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* تركيز واضح لإمكانية الوصول */
+/* تركيز واضح لإمكانية الوصول + هدف رابط التخطي تحت الترويسة اللاصقة */
 :focus-visible {
   outline: 2px solid var(--color-teal);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
+}
+#main-content { scroll-margin-top: 4.6rem; }
+
+/* ── رابط تخطي التنقل — يظهر فقط عند التصفح بلوحة المفاتيح (a11y) ── */
+.kh-skip-link {
+  position: fixed;
+  top: 0.6rem;
+  inset-inline-start: 0.6rem;
+  z-index: 100;
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-navy);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-200%) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.kh-skip-link:focus-visible {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* ════════════════ الحركات ════════════════ */
@@ -566,10 +591,28 @@ select.kh-input {
 }
 .kh-sheet-in { animation: kh-sheet-in 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* ── توست: يطلع من الأسفل ويستقر فوق شريط الجوال ── */
+/* ── توست: يطلع من الأسفل ويستقر فوق شريط الجوال، وينزلق خارجاً عند الإخفاء التلقائي ── */
 @keyframes kh-toast-in {
-  from { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes kh-toast-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+
+/* موضعة التوست المركزية — عرض المحتوى، فوق شريط الجوال، أفقياً بلا قسر اتجاه */
+.kh-toast {
+  position: fixed;
+  bottom: 1.6rem;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: min(92vw, 28rem);
+  z-index: 60;
+}
+@media (max-width: 767px) {
+  .kh-toast { bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── نافذة مشروط: قفزة لطيفة بدل الظهور المفاجئ ── */
@@ -586,6 +629,23 @@ select.kh-input {
 .kh-float { animation: kh-float 6s ease-in-out infinite; }
 .kh-float-slow { animation: kh-float 9s ease-in-out infinite; }
 
+/* ── دخول فقاعة رسالة محادثة — تعمل عند التركيب الجديد فقط (المفاتيح مستقرة) ── */
+@keyframes kh-bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.kh-msg-in { animation: kh-bubble-in 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ── هزّة انتباه لطيفة عند ظهور خطأ ── */
+@keyframes kh-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.kh-shake { animation: kh-shake 0.34s ease; }
+
 @keyframes kh-shimmer {
   from { background-position: -200% 0; }
   to { background-position: 200% 0; }
@@ -594,6 +654,84 @@ select.kh-input {
   background: linear-gradient(90deg, rgba(255,255,255,0.5) 25%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.5) 75%);
   background-size: 200% 100%;
   animation: kh-shimmer 1.4s linear infinite;
+}
+
+/* ════════════════ رقائق الفلاتر المطبقّة (س19) ════════════════ */
+
+.kh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.26rem 0.28rem 0.26rem 0.66rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-teal-600);
+  background: rgba(20, 163, 157, 0.1);
+  border: 1px solid rgba(20, 163, 157, 0.3);
+  box-shadow: var(--shadow-sm);
+  animation: kh-chip-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.kh-chip:hover {
+  background: rgba(20, 163, 157, 0.16);
+  border-color: rgba(20, 163, 157, 0.45);
+}
+@keyframes kh-chip-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* زر إزالة داخل الرقيقة */
+.kh-chip-x {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--color-teal-600);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.kh-chip-x:hover {
+  background: rgba(20, 163, 157, 0.2);
+  color: #0b5f5b;
+}
+.kh-chip-x:active { transform: scale(0.86); }
+
+/* ── عدّاد النتائج: يعيد حركة الظهور عند تغيّر القيمة (المكوّن يبدّل key) ── */
+@keyframes kh-count-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kh-count-in {
+  display: inline-block;
+  animation: kh-count-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── مؤشر دوران صغير داخل أزرار البحث أثناء الجلب ── */
+@keyframes kh-rotate { to { transform: rotate(360deg); } }
+.kh-btn-spin {
+  flex: none;
+  width: 0.82rem;
+  height: 0.82rem;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: kh-rotate 0.7s linear infinite;
+}
+/* زر البحث المحددّ (outline) يحتاج نسخة داكنة من المؤشر */
+.kh-btn-outline .kh-btn-spin {
+  border-color: rgba(14, 32, 53, 0.22);
+  border-top-color: var(--color-navy);
+}
+.kh-btn-outline:hover:not(:disabled) .kh-btn-spin {
+  border-color: rgba(13, 125, 120, 0.3);
+  border-top-color: var(--color-teal-600);
 }
 
 @keyframes kh-pulse-dot {

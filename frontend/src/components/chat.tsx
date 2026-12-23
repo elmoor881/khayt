@@ -16,6 +16,8 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
+  const [toastNonce, setToastNonce] = useState(0);
+  const fireToast = (m: string) => { setToast(m); setToastNonce(Date.now()); };
   const [balance, setBalance] = useState<any>(null);
   const [lastCharge, setLastCharge] = useState<{ source: string; remaining?: number; reserve?: number } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -40,10 +42,11 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // استطلاع دوري للمحادثة النشطة + قائمة المحادثات (استرجاع الرسائل الفائتة)
+  // استطلاع دوري للمحادثة النشطة + قائمة المحادثات — فقط عندما تكون الصفحة مرئية
   useEffect(() => {
     if (pollRef.current) clearInterval(pollRef.current);
     pollRef.current = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
       loadConvs();
       if (active) loadMessages(active);
     }, 4000);
@@ -67,7 +70,7 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
         loadConvs();
         setActive(d.conversation.id);
         history.replaceState(null, "", "/employer/messages");
-      }).catch((e: any) => setToast(e.message));
+      }).catch((e: any) => fireToast(e.message));
     }
   }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,10 +90,10 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
       if (role === "employer") {
         setBalance(d.balance);
         if (d.is_duplicate) {
-          setToast("أُعيدت الرسالة الأصلية — لم يُخصم شيء (Idempotency).");
+          fireToast("أُعيدت الرسالة الأصلية — لم يُخصم شيء (Idempotency).");
         } else {
           setLastCharge({ source: d.credit_source, remaining: d.balance?.included_messages?.remaining, reserve: d.balance?.reserve_balance });
-          setToast(
+          fireToast(
             d.credit_source === "PACKAGE"
               ? `خُصمت من الرسائل المخصصة — متبقٍ ${d.balance?.included_messages?.remaining}`
               : `خُصمت من الرصيد الاحتياطي — متبقٍ ${d.balance?.reserve_balance}`
@@ -174,8 +177,8 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
                 <div className="flex gap-1.5 shrink-0">
                   {role === "worker" && activeConv.status === "ACTIVE" && (
                     <>
-                      <button className="kh-btn kh-btn-outline !py-1.5 !px-2.5 !text-[0.7rem]" onClick={() => api.post(`/conversations/${active}/block`).then(loadConvs).catch((e: any) => setToast(e.message))}>حظر</button>
-                      <button className="kh-btn kh-btn-outline !py-1.5 !px-2.5 !text-[0.7rem]" onClick={() => api.post(`/conversations/${active}/report`, { reason: "إبلاغ عن محتوى غير لائق" }).then(() => setToast("أُرسل الإبلاغ للإشراف")).catch((e: any) => setToast(e.message))}>إبلاغ</button>
+                      <button className="kh-btn kh-btn-outline !py-1.5 !px-2.5 !text-[0.7rem]" onClick={() => api.post(`/conversations/${active}/block`).then(loadConvs).catch((e: any) => fireToast(e.message))}>حظر</button>
+                      <button className="kh-btn kh-btn-outline !py-1.5 !px-2.5 !text-[0.7rem]" onClick={() => api.post(`/conversations/${active}/report`, { reason: "إبلاغ عن محتوى غير لائق" }).then(() => fireToast("أُرسل الإبلاغ للإشراف")).catch((e: any) => fireToast(e.message))}>إبلاغ</button>
                     </>
                   )}
                   {role === "employer" && activeConv.status !== "BLOCKED_ADMIN" && (
@@ -183,11 +186,11 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
                   )}
                 </div>
               </div>
-              <div className="flex-1 overflow-y-auto p-3.5 grid gap-2.5 self-stretch" style={{ maxHeight: "54vh" }}>
+                <div className="flex-1 overflow-y-auto p-3.5 grid gap-2.5 self-stretch" style={{ maxHeight: "54vh" }} role="log" aria-live="polite" aria-label="الرسائل">
                 {!messages ? <Spinner label="جارٍ تحميل الرسائل..." /> : messages.map((m) => {
                   if (m.sender_type === "SYSTEM") {
                     return (
-                      <div key={m.id} className="justify-self-center">
+                      <div key={m.id} className="justify-self-center kh-msg-in">
                         <span className="kh-badge bg-white/55 text-slate-500 border-[#0e2035]/10 !font-medium">{m.body}</span>
                       </div>
                     );
@@ -195,7 +198,7 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
                   const mine = m.sender_type === (role === "worker" ? "WORKER" : "EMPLOYER");
                   return (
                     <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                      <div className={`max-w-[78%] px-3.5 py-2.5 text-[0.85rem] leading-relaxed shadow-[var(--shadow-sm)] ${
+                      <div className={`max-w-[78%] px-3.5 py-2.5 text-[0.85rem] leading-relaxed shadow-[var(--shadow-sm)] kh-msg-in ${
                         mine
                           ? "text-white rounded-[16px] rounded-s-[5px] border-white/20"
                           : "bg-white/75 backdrop-blur-md border border-[#0e2035]/10 text-[#0e2035] rounded-[16px] rounded-e-[5px]"
@@ -239,7 +242,7 @@ export function ConversationsPage({ role }: { role: "worker" | "employer" }) {
           )}
         </div>
       </div>
-      <Toast message={toast} />
+      <Toast message={toast} nonce={toastNonce} />
     </div>
   );
 }

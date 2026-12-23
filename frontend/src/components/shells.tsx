@@ -83,15 +83,31 @@ function BottomNav({ moreOpen, setMoreOpen }: { moreOpen: boolean; setMoreOpen: 
   );
 }
 
-/* ── لوحة "المزيد" المنزلقة للجوال ── */
+/* ── لوحة "المزيد" المنزلقة للجوال — Escape/قفل تمرير/تركيز قابل للاستعادة ── */
 function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, loading } = useSession();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const prevFocus = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    prevFocus.current = document.activeElement;
+    sheetRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      (prevFocus.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    };
+  }, [open, onClose]);
   if (!open) return null;
   const dashboardHref = user?.user_type === "ADMIN" ? "/admin/dashboard" : user?.user_type === "WORKER" ? "/worker/dashboard" : "/employer/dashboard";
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل الكاملة">
       <button className="absolute inset-0 bg-[#0e2035]/40 backdrop-blur-sm" onClick={onClose} aria-label="إغلاق" />
-      <div className="absolute inset-x-0 bottom-0 kh-glass-dark rounded-t-[26px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0))] kh-sheet-in shadow-[0_-12px_48px_rgba(14,32,53,0.35)] max-h-[82vh] overflow-y-auto">
+      <div ref={sheetRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 kh-glass-dark rounded-t-[26px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0))] kh-sheet-in shadow-[0_-12px_48px_rgba(14,32,53,0.35)] max-h-[82vh] overflow-y-auto outline-none">
         <div className="mx-auto w-10 h-1.5 rounded-full bg-white/25 mb-4" aria-hidden />
         <div className="grid grid-cols-2 gap-2.5">
           {PUBLIC_NAV.map(([href, label]) => (
@@ -127,6 +143,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   const dashboardHref = user?.user_type === "ADMIN" ? "/admin/dashboard" : user?.user_type === "WORKER" ? "/worker/dashboard" : "/employer/dashboard";
   return (
     <div className="min-h-screen flex flex-col">
+      <a href="#main-content" className="kh-skip-link">تخطَّ إلى المحتوى الرئيسي</a>
       <header className="kh-header sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 h-[3.6rem] flex items-center justify-between gap-3">
           <KhaytLogo />
@@ -150,7 +167,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1">{children}</main>
+      <main id="main-content" className="flex-1">{children}</main>
       <footer className="kh-glass-dark relative !rounded-none border-x-0 border-b-0 mt-12">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
           <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#14a39d]/15 blur-3xl" />
@@ -270,6 +287,24 @@ function NotificationsBell() {
   useEffect(() => {
     api.get("/notifications?limit=8").then(setData).catch(() => {});
   }, []);
+  // استطلاع خفيف كل 45 ث — فقط عندما تكون الصفحة مرئية (توفير شحنات الجوال)،
+  // مع تحديث فوري عند العودة إلى التبويب
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") api.get("/notifications?limit=8").then(setData).catch(() => {});
+    };
+    const iv = setInterval(tick, 45_000);
+    const onVis = () => tick();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+  }, []);
+  // Escape يغلق القائمة المنسدلة
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("click", close);
@@ -277,7 +312,7 @@ function NotificationsBell() {
   }, []);
   return (
     <div className="relative" ref={ref}>
-      <button className="kh-icon-btn" onClick={() => setOpen(!open)} aria-label="الإشعارات">
+      <button className="kh-icon-btn" onClick={() => setOpen(!open)} aria-label="الإشعارات" aria-expanded={open} aria-haspopup="true">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" /></svg>
         {!!data?.unread && <span className="absolute top-0.5 left-0.5 bg-[#dc4545] text-white text-[10px] w-4 h-4 rounded-full grid place-items-center font-bold ring-2 ring-white/70">{data.unread}</span>}
       </button>
@@ -341,6 +376,7 @@ export function AppShell({ role, children }: { role: "worker" | "employer" | "ad
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
+      <a href="#main-content" className="kh-skip-link">تخطَّ إلى المحتوى الرئيسي</a>
       {/* الدرج/الشريط الجانبي الزجاجي الداكن */}
       {menuOpen && <div className="fixed inset-0 z-40 bg-[#0e2035]/45 backdrop-blur-sm lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />}
       <aside
@@ -368,6 +404,7 @@ export function AppShell({ role, children }: { role: "worker" | "employer" | "ad
                 <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)}
                   className="kh-side-link"
                   data-active={pathname === item.href}
+                  aria-current={pathname === item.href ? "page" : undefined}
                 >
                   <span aria-hidden className="text-base leading-none">{item.icon}</span> {item.label}
                 </Link>
@@ -411,7 +448,7 @@ export function AppShell({ role, children }: { role: "worker" | "employer" | "ad
             </div>
           </div>
         </header>
-        <main className="p-3.5 md:p-6 max-w-6xl w-full mx-auto">{children}</main>
+        <main id="main-content" className="p-3.5 md:p-6 max-w-6xl w-full mx-auto">{children}</main>
       </div>
       <ScrollTop />
     </div>

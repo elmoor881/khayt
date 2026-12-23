@@ -1,6 +1,6 @@
 "use client";
 // ====== مكونات واجهة أساسية مشتركة ======
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 export function Badge({ tone = "slate", children }: { tone?: "navy" | "teal" | "green" | "amber" | "red" | "slate"; children: ReactNode }) {
   const tones: Record<string, string> = {
@@ -107,6 +107,36 @@ export function LoadMore({ shown, total, busy, onClick, auto = true }: { shown: 
   );
 }
 
+/* ── عدّاد نتائج متحرك — يعيد حركة الظهور عند كل تغيّر للقيمة (key=value) ── */
+export function AnimatedCount({ value, unit }: { value: number; unit?: string }) {
+  const arNum = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
+  return (
+    <span key={value} className="kh-count-in" aria-live="polite">
+      {arNum(value)}{unit ? ` ${unit}` : ""}
+    </span>
+  );
+}
+
+export interface FilterChip { key: string; label: string }
+
+/* ── رقائق الفلاتر المطبقّة: رؤية فورية لما طُبّق + إزالة فردية + مسح الكل ── */
+export function FilterChips({ chips, onRemove, onClear }: { chips: FilterChip[]; onRemove: (key: string) => void; onClear: () => void }) {
+  if (!chips.length) return null;
+  const arNum = (n: number) => new Intl.NumberFormat("ar-EG").format(n);
+  return (
+    <div className="flex flex-wrap items-center gap-2 my-3 kh-anim-in" role="group" aria-label="الفلاتر المطبقة">
+      <span className="text-[0.72rem] font-extrabold text-slate-500">المطبَّق ({arNum(chips.length)}):</span>
+      {chips.map((c) => (
+        <span key={c.key} className="kh-chip">
+          {c.label}
+          <button type="button" onClick={() => onRemove(c.key)} className="kh-chip-x" aria-label={`إزالة فلتر: ${c.label}`} title={`إزالة: ${c.label}`}>×</button>
+        </span>
+      ))}
+      <button type="button" onClick={onClear} className="text-[0.74rem] font-extrabold text-[#0d7d78] hover:text-[#0b5f5b] hover:underline underline-offset-4">مسح الكل</button>
+    </div>
+  );
+}
+
 /* ── بطاقات هيكل وامضة أثناء التحميل الأول — تحفذز إدراك سرعة الصفحة ── */
 export function CardSkeleton({ count = 6, cols = "md:grid-cols-2" }: { count?: number; cols?: string }) {
   const lines = ["w-2/3", "w-1/2", "w-5/6"];
@@ -204,8 +234,9 @@ export function Spinner({ label = "جارٍ التحميل..." }: { label?: stri
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  // kh-shake: هزة انتباه لطيفة مرة واحدة عند الظهور (تعطّل تلقائياً مع prefers-reduced-motion)
   return (
-    <div className="kh-card border-r-4 border-r-[#dc4545] p-4 my-4" role="alert">
+    <div className="kh-card border-r-4 border-r-[#dc4545] p-4 my-4 kh-shake" role="alert">
       <div className="text-sm font-semibold text-[#dc4545]">{message}</div>
       {onRetry && <button onClick={onRetry} className="kh-btn kh-btn-outline mt-3 text-xs">إعادة المحاولة</button>}
     </div>
@@ -263,14 +294,51 @@ export function Money({ value, currency = "ج.م" }: { value: number | null | un
   );
 }
 
+/* ── نافذة حوارية يمكن الوصول إليها: Escape يغلق، مصيدة تركيز كاملة، ──
+   استعادة التركيز لمن افتتحها، aria-labelledby، وقفل تمرير الخلفية. */
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const prevFocus = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    prevFocus.current = document.activeElement;
+    panelRef.current?.focus({ preventScroll: true });
+
+    const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+      if (e.key === "Tab" && panelRef.current) {
+        const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !panelRef.current.contains(active)) { e.preventDefault(); last.focus(); }
+        } else {
+          if (active === last || !panelRef.current.contains(active)) { e.preventDefault(); first.focus(); }
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      (prevFocus.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-[#0e2035]/45 backdrop-blur-sm kh-anim-in" onClick={onClose} />
-      <div className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-pop-in shadow-[var(--shadow-lg)]`}>
+      <div ref={panelRef} tabIndex={-1} className={`relative kh-card p-5 w-full ${wide ? "max-w-3xl" : "max-w-lg"} max-h-[88vh] overflow-y-auto kh-pop-in shadow-[var(--shadow-lg)] outline-none`}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="kh-section-title !text-[1.05rem]">{title}</h2>
+          <h2 id={titleId} className="kh-section-title !text-[1.05rem]">{title}</h2>
           <button onClick={onClose} className="kh-icon-btn" aria-label="إغلاق">×</button>
         </div>
         {children}
@@ -291,16 +359,61 @@ export function ConfirmBar({ message, onConfirm, onCancel, busy, danger }: { mes
   );
 }
 
-export function Toast({ message, tone = "green" }: { message: string; tone?: "green" | "red" }) {
-  if (!message) return null;
+/* ── توست ذكي: يخفي نفسه تلقائياً (4.2 ث) وينزلق خارجاً، يتوقف عند التحويم/التركيز، ──
+   ودور alert للخطأ بدل status. «nonce» يعيد إطلاق نفس الرسالة عند التكرار (مثال: فشل إرسال متكرر). */
+export function Toast({
+  message, tone = "green", nonce, duration = 4200,
+}: {
+  message: string; tone?: "green" | "red" | "info"; nonce?: string | number; duration?: number;
+}) {
+  const [phase, setPhase] = useState<"in" | "out" | "hidden">("hidden");
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const arm = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      setPhase("out");
+      if (outTimer.current) clearTimeout(outTimer.current);
+      outTimer.current = setTimeout(() => setPhase("hidden"), 280);
+    }, duration);
+  }, [duration]);
+
+  useEffect(() => {
+    if (!message) { setPhase("hidden"); return; }
+    setPhase("in");
+    arm();
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      if (outTimer.current) clearTimeout(outTimer.current);
+    };
+  }, [message, nonce, arm]);
+
+  // إيقاف العدّ عند التحويم/التركيز — المستخدم الذي يقرأ لا يُقطع، والاستئناف يبدأ مدة كاملة
+  const pause = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    if (outTimer.current) clearTimeout(outTimer.current);
+  };
+
+  if (!message || phase === "hidden") return null;
+  const exiting = phase === "out";
+  const isErr = tone === "red";
+  const toneText = isErr ? "text-[#dc4545]" : tone === "info" ? "text-[#0d7d78]" : "text-[#0e7a4f]";
+  const dot = isErr ? "bg-[#dc4545]" : tone === "info" ? "bg-[#14a39d]" : "bg-[#0e7a4f]";
   return (
     <div
-      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] kh-card px-4 py-3 text-[0.85rem] font-bold ${tone === "green" ? "text-[#0e7a4f]" : "text-[#dc4545]"} shadow-[var(--shadow-lg)]`}
-      style={{ animation: "kh-toast-in 0.3s cubic-bezier(0.22,1,0.36,1)" }}
-      role="status" aria-live="assertive"
+      key={`${message}|${nonce ?? ""}`}
+      className={`kh-toast kh-card px-4 py-3 text-[0.85rem] font-bold ${toneText} shadow-[var(--shadow-lg)]`}
+      style={{ animation: `kh-toast-${exiting ? "out 0.26s cubic-bezier(0.22,1,0.36,1) forwards" : "in 0.3s cubic-bezier(0.22,1,0.36,1)"}` }}
+      role={isErr ? "alert" : "status"}
+      aria-live={isErr ? "assertive" : "polite"}
+      onMouseEnter={pause}
+      onMouseLeave={() => { if (phase === "in") arm(); }}
+      onFocus={pause}
+      onBlur={() => { if (phase === "in") arm(); }}
     >
       <span className="inline-flex items-center gap-2">
-        <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${tone === "green" ? "bg-[#0e7a4f]" : "bg-[#dc4545]"}`} />
+        <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${dot}`} />
         {message}
       </span>
     </div>
