@@ -846,7 +846,7 @@ export const adminRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       const admin = requireAdmin(ctx);
       const value = String(ctx.body?.value ?? "");
-      if (!value) throw new ApiError(422, "MISSING_VALUE", "القيمة مطلوبة.");
+      if (!value && !["analytics_google_measurement_id", "analytics_meta_pixel_id"].includes(ctx.params.key)) throw new ApiError(422, "MISSING_VALUE", "القيمة مطلوبة.");
       const setting = one<any>(`SELECT * FROM system_settings WHERE key = ?`, ctx.params.key);
       if (!setting) throw errors.notFound("الإعداد غير موجود.");
       // حماية سياسة العمولات: ممنوع تفعيل عمولة (القسم السابع — ثابتة في منطق الأعمال)
