@@ -89,13 +89,20 @@ export function TrackingManager() {
   if (!config || !config.consent_required || (!config.google_enabled && !config.meta_enabled)) return null;
   const showConsent = consent === "unknown" || manageOpen;
   return (
-    <aside dir="rtl" className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" aria-label="إعدادات ملفات التتبع">
-      <p className="font-bold text-sm text-[#0e2035]">الخصوصية وقياس الزيارات</p>
-      <p className="mt-1 text-xs leading-6 text-slate-600">نستخدم أدوات قياس من Google وMeta لفهم استخدام المنصة وتحسينها. لن يتم تشغيلها قبل اختيارك. يمكنك رفض أدوات القياس ومتابعة استخدام خيط.</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button className="kh-btn kh-btn-teal" onClick={() => chooseConsent("accepted")}>موافقة</button>
-        <button className="kh-btn kh-btn-outline" onClick={() => chooseConsent("rejected")}>رفض</button>
-      </div>
-    </aside>
+    <>
+      {consent !== "unknown" && !manageOpen && (
+        <button className="fixed bottom-3 left-3 z-[79] rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0e2035] shadow-lg" onClick={() => setManageOpen(true)}>إعدادات الخصوصية</button>
+      )}
+      {showConsent && (
+        <aside dir="rtl" className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" aria-label="إعدادات ملفات التتبع">
+          <p className="font-bold text-sm text-[#0e2035]">الخصوصية وقياس الزيارات</p>
+          <p className="mt-1 text-xs leading-6 text-slate-600">نستخدم أدوات قياس من Google وMeta لفهم استخدام المنصة وتحسينها. لن يتم تشغيلها قبل اختيارك. يمكنك رفض أدوات القياس ومتابعة استخدام خيط.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="kh-btn kh-btn-teal" onClick={() => chooseConsent("accepted")}>موافقة</button>
+            <button className="kh-btn kh-btn-outline" onClick={() => chooseConsent("rejected")}>رفض</button>
+          </div>
+        </aside>
+      )}
+    </>
   );
 }
