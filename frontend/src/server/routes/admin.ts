@@ -830,7 +830,7 @@ export const adminRoutes: RouteDef[] = [
       const rows = all<any>("SELECT key, value FROM system_settings").filter((r: any) => String(r.key).startsWith("analytics_"));
       const get = (key: string, fallback = "") => rows.find((r: any) => r.key === key)?.value ?? fallback;
       const enabled = (key: string) => get(key, "false") === "true";
-      return json({ google_enabled: enabled("analytics_google_enabled"), google_measurement_id: get("analytics_google_measurement_id"), meta_enabled: enabled("analytics_meta_enabled"), meta_pixel_id: get("analytics_meta_pixel_id"), consent_required: enabled("analytics_consent_required"), track_page_views: enabled("analytics_track_page_views", "true") });
+      return json({ google_enabled: enabled("analytics_google_enabled"), google_measurement_id: get("analytics_google_measurement_id"), meta_enabled: enabled("analytics_meta_enabled"), meta_pixel_id: get("analytics_meta_pixel_id"), consent_required: enabled("analytics_consent_required"), track_page_views: get("analytics_track_page_views", "true") === "true" });
     },
   },
 
