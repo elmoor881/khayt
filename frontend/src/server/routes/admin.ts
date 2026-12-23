@@ -838,7 +838,7 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/settings",
-    handler: () => json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) }),
+    handler: (ctx: Ctx) => { requireAdmin(ctx); return json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) }); },
   },
   {
     method: "PUT",
