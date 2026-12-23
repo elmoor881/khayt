@@ -94,7 +94,7 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         .ok()
         .and_then(|v| crate::security::normalize_egypt_phone(&v))
         .unwrap_or_else(|| "01000000000".to_string());
-    // كلمة المرور من البيئة عند الضبط الصريح (بيئات العرض) — وإلا تُولّد مرة واحدة وتُطبع في السجل
+    // كلمة المرور من البيئة عند الضبط الصريح — وإلا تُولّد مرة واحدة ولا تُسجّل في السجلات
     let admin_env_password = std::env::var("ADMIN_PASSWORD").ok().filter(|p| !p.is_empty());
     let admin_password = admin_env_password.clone().unwrap_or_else(|| crate::security::random_hex(8));
     let exists: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM users WHERE phone = $1")
@@ -114,7 +114,7 @@ pub async fn seed_core(db: &sqlx::PgPool) -> Result<(), sqlx::Error> {
         ).bind(id).bind(&admin_phone).bind(&hash).execute(db).await?;
         sqlx::query("INSERT INTO admin_permissions (user_id, permission) VALUES ($1, 'SUPER')")
             .bind(id).execute(db).await?;
-        tracing::info!(phone = %admin_phone, "initial admin created — password printed once above; change it after first login");
+        tracing::info!(phone = %admin_phone, "initial admin created; retrieve the configured ADMIN_PASSWORD from the hosting secret settings and rotate it after first login");
     }
 
     // إعدادات النظام الجوهرية — سياسة العمولات مقفلة (القسم السابع)
