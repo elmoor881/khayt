@@ -114,6 +114,7 @@ cd frontend && npm install && npm run dev
 ## الوثائق
 
 - [دليل الهوية البصرية](docs/BRAND.md)
+- [إعداد Google Analytics وMeta Pixel](docs/ANALYTICS.md)
 - [عقد API v1](docs/API.md)
 - [المعمارية وقواعد المحرك المحاسبي](docs/ARCHITECTURE.md)
 - [دليل النشر](docs/DEPLOYMENT.md)
