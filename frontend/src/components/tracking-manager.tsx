@@ -81,6 +81,18 @@ export function TrackingManager() {
   }, [pathname, ready, canTrack, config]);
 
   const chooseConsent = (choice: "accepted" | "rejected") => {
+    // Revoke/grant consent in already-loaded SDKs as well as stopping future page-view events.
+    const w = window as any;
+    const consentState = choice === "accepted" ? "granted" : "denied";
+    if (typeof w.gtag === "function") {
+      w.gtag("consent", "update", {
+        analytics_storage: consentState,
+        ad_storage: consentState,
+        ad_user_data: consentState,
+        ad_personalization: consentState,
+      });
+    }
+    if (typeof w.fbq === "function") w.fbq("consent", choice === "accepted" ? "grant" : "revoke");
     try { window.localStorage.setItem("khayt_tracking_consent", choice); } catch { /* ignore */ }
     setConsent(choice);
     setManageOpen(false);
