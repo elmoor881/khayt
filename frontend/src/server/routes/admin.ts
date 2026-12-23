@@ -822,6 +822,18 @@ export const adminRoutes: RouteDef[] = [
     },
   },
 
+  // Public marketing measurement configuration (IDs only; no visitor data)
+  {
+    method: "GET",
+    pattern: "/public/tracking",
+    handler: () => {
+      const rows = all<any>("SELECT key, value FROM system_settings").filter((r: any) => String(r.key).startsWith("analytics_"));
+      const get = (key: string, fallback = "") => rows.find((r: any) => r.key === key)?.value ?? fallback;
+      const enabled = (key: string) => get(key, "false") === "true";
+      return json({ google_enabled: enabled("analytics_google_enabled"), google_measurement_id: get("analytics_google_measurement_id"), meta_enabled: enabled("analytics_meta_enabled"), meta_pixel_id: get("analytics_meta_pixel_id"), consent_required: enabled("analytics_consent_required"), track_page_views: enabled("analytics_track_page_views", "true") });
+    },
+  },
+
   // ====== 21. System Settings ======
   {
     method: "GET",
@@ -843,6 +855,15 @@ export const adminRoutes: RouteDef[] = [
       }
       if (setting.key === "search_weights") {
         try { JSON.parse(value); } catch { throw new ApiError(422, "BAD_JSON", "أوزان البحث يجب أن تكون JSON صالحاً."); }
+      }
+      if (["analytics_google_enabled", "analytics_meta_enabled", "analytics_consent_required", "analytics_track_page_views"].includes(setting.key) && !["true", "false"].includes(value)) {
+        throw new ApiError(422, "BAD_ANALYTICS_FLAG", "قيمة إعداد التتبع يجب أن تكون true أو false.");
+      }
+      if (setting.key === "analytics_google_measurement_id" && value && !/^G-[A-Z0-9-]{1,30}$/i.test(value)) {
+        throw new ApiError(422, "BAD_GOOGLE_ID", "معرّف Google Analytics غير صالح؛ يجب أن يبدأ بـ G-.");
+      }
+      if (setting.key === "analytics_meta_pixel_id" && value && !/^[0-9]{5,24}$/.test(value)) {
+        throw new ApiError(422, "BAD_META_ID", "معرّف Meta Pixel يجب أن يتكون من 5 إلى 24 رقماً.");
       }
       run(`UPDATE system_settings SET value = ?, updated_at = ? WHERE key = ?`, value, now(), ctx.params.key);
       audit(admin.id, null, "SETTING_UPDATED", { entity_type: "system_setting", entity_id: ctx.params.key, reason: `تحديث ${ctx.params.key}` });
