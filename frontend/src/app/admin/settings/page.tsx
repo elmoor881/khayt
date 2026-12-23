@@ -45,6 +45,8 @@ export default function AdminSettings() {
       ["analytics_consent_required", String(tracking.consentRequired)], ["analytics_track_page_views", String(tracking.pageViews)],
     ];
     try {
+      if (tracking.googleEnabled && !/^G-[A-Z0-9-]{1,30}$/i.test(tracking.googleId.trim())) throw new Error("أدخل معرّف Google Analytics صحيحاً يبدأ بـ G- أو عطّل الخدمة.");
+      if (tracking.metaEnabled && !/^[0-9]{5,24}$/.test(tracking.metaId.trim())) throw new Error("أدخل معرّف Meta Pixel مكوّناً من 5 إلى 24 رقماً أو عطّل الخدمة.");
       for (const [key, nextValue] of values) await api.put(`/admin/settings/${key}`, { value: nextValue });
       setMsg("تم حفظ إعدادات Google Analytics وMeta Pixel.");
       await load();
