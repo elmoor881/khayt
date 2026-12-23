@@ -70,6 +70,16 @@ export function TrackingManager() {
   }, [canTrack, config]);
 
   useEffect(() => {
+    if (!config) return;
+    const w = window as any;
+    const state = canTrack ? "granted" : "denied";
+    if (typeof w.gtag === "function") {
+      w.gtag("consent", "update", { analytics_storage: state, ad_storage: state, ad_user_data: state, ad_personalization: state });
+    }
+    if (typeof w.fbq === "function") w.fbq("consent", canTrack ? "grant" : "revoke");
+  }, [canTrack, config]);
+
+  useEffect(() => {
     if (!ready || !canTrack || !config?.track_page_views) return;
     const w = window as any;
     if (config.google_enabled && config.google_measurement_id && typeof w.gtag === "function") {
