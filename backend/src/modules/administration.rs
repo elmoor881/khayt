@@ -452,9 +452,9 @@ async fn public_tracking(State(state): State<SharedState>) -> AppResult<JsonRes<
 
 async fn list_settings(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
     admin(&headers, &state.db).await?;
-    let rows: Vec<(String, String, String)> = sqlx::query_as("SELECT key, value, description, updated_at FROM system_settings ORDER BY key")
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as("SELECT key, value, description, updated_at::text FROM system_settings ORDER BY key")
         .fetch_all(&state.db).await?;
-    let settings: Vec<Value> = rows.into_iter().map(|(k, v, d)| json!({ "key": k, "value": v, "description": d })).collect();
+    let settings: Vec<Value> = rows.into_iter().map(|(k, v, d, updated_at)| json!({ "key": k, "value": v, "description": d, "updated_at": updated_at })).collect();
     Ok(JsonRes(json!({ "settings": settings })))
 }
 
@@ -466,7 +466,7 @@ async fn update_setting(State(state): State<SharedState>, headers: HeaderMap, Pa
         return Err(AppError::Forbidden("سياسة العمولات ثابتة (لا عمولات أبداً) — غير قابلة للتعديل.".into()));
     }
     let value = body.get("value").and_then(|v| v.as_str()).unwrap_or("");
-    if value.is_empty() {
+    if value.is_empty() && !matches!(key.as_str(), "analytics_google_measurement_id" | "analytics_meta_pixel_id") {
         return Err(AppError::Unprocessable("القيمة مطلوبة.".into()));
     }
     if key == "search_weights" {
