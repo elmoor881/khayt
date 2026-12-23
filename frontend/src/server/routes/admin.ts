@@ -822,11 +822,23 @@ export const adminRoutes: RouteDef[] = [
     },
   },
 
+  // Public marketing measurement configuration (IDs only; no visitor data)
+  {
+    method: "GET",
+    pattern: "/public/tracking",
+    handler: () => {
+      const rows = all<any>("SELECT key, value FROM system_settings").filter((r: any) => String(r.key).startsWith("analytics_"));
+      const get = (key: string, fallback = "") => rows.find((r: any) => r.key === key)?.value ?? fallback;
+      const enabled = (key: string) => get(key, "false") === "true";
+      return json({ google_enabled: enabled("analytics_google_enabled"), google_measurement_id: get("analytics_google_measurement_id"), meta_enabled: enabled("analytics_meta_enabled"), meta_pixel_id: get("analytics_meta_pixel_id"), consent_required: enabled("analytics_consent_required"), track_page_views: get("analytics_track_page_views", "true") === "true" });
+    },
+  },
+
   // ====== 21. System Settings ======
   {
     method: "GET",
     pattern: "/admin/settings",
-    handler: () => json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) }),
+    handler: (ctx: Ctx) => { requireAdmin(ctx); return json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) }); },
   },
   {
     method: "PUT",
@@ -834,7 +846,7 @@ export const adminRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       const admin = requireAdmin(ctx);
       const value = String(ctx.body?.value ?? "");
-      if (!value) throw new ApiError(422, "MISSING_VALUE", "القيمة مطلوبة.");
+      if (!value && !["analytics_google_measurement_id", "analytics_meta_pixel_id"].includes(ctx.params.key)) throw new ApiError(422, "MISSING_VALUE", "القيمة مطلوبة.");
       const setting = one<any>(`SELECT * FROM system_settings WHERE key = ?`, ctx.params.key);
       if (!setting) throw errors.notFound("الإعداد غير موجود.");
       // حماية سياسة العمولات: ممنوع تفعيل عمولة (القسم السابع — ثابتة في منطق الأعمال)
@@ -843,6 +855,17 @@ export const adminRoutes: RouteDef[] = [
       }
       if (setting.key === "search_weights") {
         try { JSON.parse(value); } catch { throw new ApiError(422, "BAD_JSON", "أوزان البحث يجب أن تكون JSON صالحاً."); }
+      }
+      if (["analytics_google_enabled", "analytics_meta_enabled", "analytics_consent_required", "analytics_track_page_views"].includes(setting.key) && !["true", "false"].includes(value)) {
+        throw new ApiError(422, "BAD_ANALYTICS_FLAG", "قيمة إعداد التتبع يجب أن تكون true أو false.");
+      }
+      if (setting.key === "analytics_google_enabled" && value === "true" && !one<any>("SELECT value FROM system_settings WHERE key = ?", "analytics_google_measurement_id")?.value) throw new ApiError(422, "MISSING_GOOGLE_ID", "أدخل Measurement ID قبل تفعيل Google Analytics.");
+      if (setting.key === "analytics_meta_enabled" && value === "true" && !one<any>("SELECT value FROM system_settings WHERE key = ?", "analytics_meta_pixel_id")?.value) throw new ApiError(422, "MISSING_META_ID", "أدخل Pixel ID قبل تفعيل Meta Pixel.");
+      if (setting.key === "analytics_google_measurement_id" && value && !/^G-[A-Z0-9-]{1,30}$/i.test(value)) {
+        throw new ApiError(422, "BAD_GOOGLE_ID", "معرّف Google Analytics غير صالح؛ يجب أن يبدأ بـ G-.");
+      }
+      if (setting.key === "analytics_meta_pixel_id" && value && !/^[0-9]{5,24}$/.test(value)) {
+        throw new ApiError(422, "BAD_META_ID", "معرّف Meta Pixel يجب أن يتكون من 5 إلى 24 رقماً.");
       }
       run(`UPDATE system_settings SET value = ?, updated_at = ? WHERE key = ?`, value, now(), ctx.params.key);
       audit(admin.id, null, "SETTING_UPDATED", { entity_type: "system_setting", entity_id: ctx.params.key, reason: `تحديث ${ctx.params.key}` });

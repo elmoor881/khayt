@@ -144,6 +144,12 @@ function seedBody(pwHash: string): void {
     ["renewal_policy", "MANUAL_FIRST", "التجديد الافتراضي يدوي — يختار المشترك AUTO أو MANUAL"],
     ["plan_change_policy", "IMMEDIATE_NEW_ENTITLEMENT", "تغيير الباقة: استحقاق جديد من تاريخ التغيير، لا منح مزدوج، الاحتياطي محفوظ (5.12)"],
     ["commission_policy", "NEVER", "ممنوع أي عمولة على أي تعامل — سياسة ثابتة في منطق الأعمال (القسم السابع)"],
+    ["analytics_google_enabled", "false", "تفعيل Google Analytics 4"],
+    ["analytics_google_measurement_id", "", "معرّف قياس Google Analytics 4 — يبدأ بـ G-"],
+    ["analytics_meta_enabled", "false", "تفعيل Meta Pixel"],
+    ["analytics_meta_pixel_id", "", "معرّف Meta Pixel الرقمي"],
+    ["analytics_consent_required", "true", "طلب موافقة الزائر قبل تشغيل أدوات التتبع"],
+    ["analytics_track_page_views", "true", "تسجيل مشاهدات الصفحات"],
   ];
   for (const [k, v, d] of settings) {
     run(`INSERT INTO system_settings (key, value, description, updated_at) VALUES (?, ?, ?, ?)`, k, v, d, t);

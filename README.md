@@ -107,8 +107,14 @@ cd frontend && npm install && npm run dev
 
 راجع [دليل النشر خطوة بخطوة](docs/DEPLOYMENT.md) — البنية الكاملة منشورة وتعمل (القسم 6)، و`render.yaml` جاهز لقاعدة PostgreSQL مدارة عند توفر الخانة (بعد 2026-12-28). **لا تشارك التوكنات في أي محادثة — دوّرها من لوحات الحساب مباشرة.**
 
+## الهوية البصرية
+
+دليل ألوان وشعار وخطوط KHAYT موجود في [دليل الهوية البصرية](docs/BRAND.md)، وملفات الشعار المتجهة SVG داخل `frontend/public/brand/`.
+
 ## الوثائق
 
+- [دليل الهوية البصرية](docs/BRAND.md)
+- [إعداد Google Analytics وMeta Pixel](docs/ANALYTICS.md)
 - [عقد API v1](docs/API.md)
 - [المعمارية وقواعد المحرك المحاسبي](docs/ARCHITECTURE.md)
 - [دليل النشر](docs/DEPLOYMENT.md)
