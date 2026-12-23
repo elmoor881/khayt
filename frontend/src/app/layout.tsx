@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, Cairo } from "next/font/google";
 import { SessionProvider } from "@/components/session";
 import { ServiceWorkerRegistrar } from "@/components/sw-register";
+import { TrackingManager } from "@/components/tracking-manager";
 import "./globals.css";
 
 const ibmPlexArabic = IBM_Plex_Sans_Arabic({
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body className="font-sans">
         <SessionProvider>{children}</SessionProvider>
         <ServiceWorkerRegistrar />
+        <TrackingManager />
       </body>
     </html>
   );
