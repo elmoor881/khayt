@@ -474,6 +474,14 @@ async fn update_setting(State(state): State<SharedState>, headers: HeaderMap, Pa
             return Err(AppError::Unprocessable("أوزان البحث يجب أن تكون JSON صالحاً.".into()));
         }
     }
+    if key == "analytics_google_enabled" && value == "true" {
+        let id: Option<(String,)> = sqlx::query_as("SELECT value FROM system_settings WHERE key = $1").bind("analytics_google_measurement_id").fetch_optional(&state.db).await?;
+        if id.map(|row| !row.0.is_empty()) != Some(true) { return Err(AppError::Unprocessable("أدخل Measurement ID قبل تفعيل Google Analytics.".into())); }
+    }
+    if key == "analytics_meta_enabled" && value == "true" {
+        let id: Option<(String,)> = sqlx::query_as("SELECT value FROM system_settings WHERE key = $1").bind("analytics_meta_pixel_id").fetch_optional(&state.db).await?;
+        if id.map(|row| !row.0.is_empty()) != Some(true) { return Err(AppError::Unprocessable("أدخل Pixel ID قبل تفعيل Meta Pixel.".into())); }
+    }
     match key.as_str() {
         "analytics_google_enabled" | "analytics_meta_enabled" | "analytics_consent_required" | "analytics_track_page_views" if value != "true" && value != "false" => {
             return Err(AppError::Unprocessable("قيمة إعداد التتبع يجب أن تكون true أو false.".into()));
