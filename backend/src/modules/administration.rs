@@ -438,13 +438,13 @@ async fn list_audit(State(state): State<SharedState>, headers: HeaderMap) -> App
 
 async fn public_tracking(State(state): State<SharedState>) -> AppResult<JsonRes<Value>> {
     let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM system_settings").fetch_all(&state.db).await?;
-    let value = |key: &str, fallback: &str| rows.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or(fallback);
-    let enabled = |key: &str| value(key, "false") == "true";
+    let value = |key: &str| rows.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default();
+    let enabled = |key: &str| value(key) == "true";
     Ok(JsonRes(json!({
         "google_enabled": enabled("analytics_google_enabled"),
-        "google_measurement_id": value("analytics_google_measurement_id", ""),
+        "google_measurement_id": value("analytics_google_measurement_id"),
         "meta_enabled": enabled("analytics_meta_enabled"),
-        "meta_pixel_id": value("analytics_meta_pixel_id", ""),
+        "meta_pixel_id": value("analytics_meta_pixel_id"),
         "consent_required": enabled("analytics_consent_required"),
         "track_page_views": enabled("analytics_track_page_views"),
     })))
