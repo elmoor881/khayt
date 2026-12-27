@@ -163,6 +163,14 @@ export default function PatternStudioPage() {
           </div>
         </div>
 
+        <div className="mt-5 kh-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-extrabold">تفضّل الرسم بنفسك؟</div>
+            <p className="text-sm text-slate-500 mt-1">افتح مساحة CAD اليدوية وارسم النقاط والخطوط والمنحنيات وقطع الباترون بالماوس.</p>
+          </div>
+          <a href="/pattern-studio/manual" className="kh-btn kh-btn-teal">فتح التصميم اليدوي CAD</a>
+        </div>
+
         <div className="mt-6 grid lg:grid-cols-[1fr_320px] gap-5 items-start">
           <section className="kh-card p-4 md:p-6">
             <div className="flex items-center justify-between gap-3">
