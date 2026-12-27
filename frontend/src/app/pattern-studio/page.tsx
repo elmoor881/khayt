@@ -163,12 +163,21 @@ export default function PatternStudioPage() {
           </div>
         </div>
 
-        <div className="mt-5 kh-card p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="font-extrabold">تفضّل الرسم بنفسك؟</div>
-            <p className="text-sm text-slate-500 mt-1">افتح مساحة CAD اليدوية وارسم النقاط والخطوط والمنحنيات وقطع الباترون بالماوس.</p>
+        <div className="mt-5 grid md:grid-cols-2 gap-3">
+          <div className="kh-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-extrabold">مولّد البلوك الأساسي</div>
+              <p className="text-sm text-slate-500 mt-1">حوّل القياسات إلى مسودة هندسية للجزء العلوي (أمام وخلف) مع تصدير SVG وJSON.</p>
+            </div>
+            <a href="/pattern-studio/block" className="kh-btn kh-btn-teal">فتح مولّد البلوك</a>
           </div>
-          <a href="/pattern-studio/manual" className="kh-btn kh-btn-teal">فتح التصميم اليدوي CAD</a>
+          <div className="kh-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-extrabold">التصميم اليدوي CAD</div>
+              <p className="text-sm text-slate-500 mt-1">ارسم النقاط والخطوط والمنحنيات وقطع الباترون بالماوس أو اللمس.</p>
+            </div>
+            <a href="/pattern-studio/manual" className="kh-btn kh-btn-teal">فتح التصميم اليدوي</a>
+          </div>
         </div>
 
         <div className="mt-6 grid lg:grid-cols-[1fr_320px] gap-5 items-start">
