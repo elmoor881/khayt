@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { PublicShell } from "@/components/shells";
 
 type Tool = "select" | "point" | "line" | "rectangle" | "curve" | "notch" | "grainline";
@@ -35,13 +36,14 @@ export default function ManualPatternPage() {
   const [seam, setSeam] = useState(10);
   const [status, setStatus] = useState("جاهز للرسم");
   const svgRef = useRef<SVGSVGElement>(null);
+  const dragStart = useRef<{ x: number; y: number; shape: Shape } | null>(null);
   const nextId = useRef(1);
 
   const activeTool = TOOLS.find((item) => item.id === tool)!;
   const selectedShape = shapes.find((shape) => shape.id === selected) ?? null;
   const pointCount = shapes.filter((shape) => shape.type === "point").length;
 
-  function coords(event: React.PointerEvent<SVGSVGElement>) {
+  function coords(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(W, ((event.clientX - rect.left) / rect.width) * W)),
@@ -53,17 +55,21 @@ export default function ManualPatternPage() {
     setShapes((current) => [...current, { ...shape, id: nextId.current++ } as Shape]);
   }
 
-  function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
+  function pointerDown(event: PointerEvent<SVGSVGElement>) {
     const p = coords(event);
     if (tool === "select") {
       const target = event.target as Element;
-      const id = Number(target.getAttribute("data-shape-id"));
-      if (Number.isFinite(id) && id > 0) {
+      const hit = target.closest("[data-shape-id]");
+      const id = Number(hit?.getAttribute("data-shape-id"));
+      const shape = shapes.find((item) => item.id === id);
+      if (shape) {
         setSelected(id);
+        dragStart.current = { x: p.x, y: p.y, shape };
         setDragging(true);
-        (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+        event.currentTarget.setPointerCapture(event.pointerId);
       } else {
         setSelected(null);
+        dragStart.current = null;
       }
       return;
     }
@@ -93,23 +99,27 @@ export default function ManualPatternPage() {
     }
   }
 
-  function pointerMove(event: React.PointerEvent<SVGSVGElement>) {
+  function pointerMove(event: PointerEvent<SVGSVGElement>) {
     const p = coords(event);
     if (tool === "rectangle" && dragging && draft) {
       setStatus(`العرض ${Math.abs(p.x - draft.x).toFixed(0)} مم · الارتفاع ${Math.abs(p.y - draft.y).toFixed(0)} مم`);
     }
-    if (tool === "select" && dragging && selected !== null) {
-      setShapes((current) => current.map((shape) => {
-        if (shape.id !== selected) return shape;
-        if (shape.type === "point" || shape.type === "notch") return { ...shape, x: p.x, y: p.y };
-        if (shape.type === "rectangle") return { ...shape, x: p.x, y: p.y };
-        if (shape.type === "line" || shape.type === "grainline") return { ...shape, x1: p.x, y1: p.y };
-        return { ...shape, x1: p.x, y1: p.y };
-      }));
+    if (tool === "select" && dragging && selected !== null && dragStart.current) {
+      const { x, y, shape: original } = dragStart.current;
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const moved: Shape = original.type === "point" || original.type === "notch"
+        ? { ...original, x: original.x + dx, y: original.y + dy }
+        : original.type === "rectangle"
+          ? { ...original, x: original.x + dx, y: original.y + dy }
+          : original.type === "line" || original.type === "grainline"
+            ? { ...original, x1: original.x1 + dx, y1: original.y1 + dy, x2: original.x2 + dx, y2: original.y2 + dy }
+            : { ...original, x1: original.x1 + dx, y1: original.y1 + dy, cx: original.cx + dx, cy: original.cy + dy, x2: original.x2 + dx, y2: original.y2 + dy };
+      setShapes((current) => current.map((shape) => shape.id === selected ? moved : shape));
     }
   }
 
-  function pointerUp(event: React.PointerEvent<SVGSVGElement>) {
+  function pointerUp(event: PointerEvent<SVGSVGElement>) {
     if (tool === "rectangle" && dragging && draft) {
       const p = coords(event);
       const x = Math.min(draft.x, p.x);
@@ -121,6 +131,7 @@ export default function ManualPatternPage() {
       setStatus("تم إنشاء المستطيل");
     }
     setDragging(false);
+    dragStart.current = null;
   }
 
   function undo() {
