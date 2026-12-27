@@ -31,6 +31,7 @@ export default function ManualPatternPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
+  const [draftEnd, setDraftEnd] = useState<{ x: number; y: number } | null>(null);
   const [scale, setScale] = useState(1);
   const [pieceName, setPieceName] = useState("قطعة أمامية");
   const [seam, setSeam] = useState(10);
@@ -102,6 +103,7 @@ export default function ManualPatternPage() {
   function pointerMove(event: PointerEvent<SVGSVGElement>) {
     const p = coords(event);
     if (tool === "rectangle" && dragging && draft) {
+      setDraftEnd(p);
       setStatus(`العرض ${Math.abs(p.x - draft.x).toFixed(0)} مم · الارتفاع ${Math.abs(p.y - draft.y).toFixed(0)} مم`);
     }
     if (tool === "select" && dragging && selected !== null && dragStart.current) {
@@ -128,6 +130,7 @@ export default function ManualPatternPage() {
       const height = Math.abs(p.y - draft.y);
       if (width > 2 && height > 2) add({ type: "rectangle", x, y, width, height });
       setDraft(null);
+      setDraftEnd(null);
       setStatus("تم إنشاء المستطيل");
     }
     setDragging(false);
@@ -232,7 +235,7 @@ export default function ManualPatternPage() {
                 <rect width={W} height={H} fill="url(#cad-major-grid)" />
                 {shapes.map(renderShape)}
                 {pending.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="5" fill="#d97706" />)}
-                {draft && <rect x={draft.x} y={draft.y} width="0" height="0" fill="none" stroke="#d97706" strokeDasharray="5 4" />}
+                {draft && draftEnd && <rect x={Math.min(draft.x, draftEnd.x)} y={Math.min(draft.y, draftEnd.y)} width={Math.abs(draftEnd.x - draft.x)} height={Math.abs(draftEnd.y - draft.y)} fill="rgba(217,119,6,.06)" stroke="#d97706" strokeDasharray="5 4" />}
                 <text x="1180" y="735" textAnchor="end" fontSize="12" fill="#94a3b8">KHAYT CAD · 1 GRID = 10 mm (مرجع رسم مبدئي)</text>
               </svg>
             </div>
