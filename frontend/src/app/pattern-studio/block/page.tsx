@@ -172,7 +172,7 @@ export default function ParametricBlockPage() {
           <section className="kh-card p-4 md:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-extrabold">قياسات الجسم</h2>
-              <select className="kh-input !w-auto" value={unit} onChange={(e) => { setUnit(e.target.value as "cm" | "in"); setGenerated(false); }}>
+              <select className="kh-input !w-auto" value={unit} onChange={(e) => {\n                const nextUnit = e.target.value as "cm" | "in";\n                if (nextUnit !== unit) {\n                  const factor = nextUnit === "in" ? 1 / 2.54 : 2.54;\n                  setValues((current) => Object.fromEntries(numericKeys.map((key) => [key, (cleanNumber(current[key]) * factor).toFixed(1)])) as Inputs);\n                  setUnit(nextUnit);\n                  setGenerated(false);\n                }\n              }}>
                 <option value="cm">سم</option><option value="in">بوصة</option>
               </select>
             </div>
@@ -207,7 +207,7 @@ export default function ParametricBlockPage() {
           <section className="kh-card p-4 min-w-0">
             <div className="flex flex-wrap justify-between gap-2 items-center mb-3">
               <div><h2 className="font-extrabold">معاينة الباترون</h2><p className="text-xs text-slate-500 mt-1">المقياس الهندسي: 1 وحدة = 1 سم</p></div>
-              <span className="kh-badge bg-amber-100 text-amber-800">مسودة تحتاج اختبار عينة</span>
+              <div className="flex items-center gap-2"><span className="kh-badge bg-amber-100 text-amber-800">مسودة تحتاج اختبار عينة</span>{generated && <span className="kh-badge bg-[#d9f4f3] text-[#0d7d78]">تم تحديث الهندسة</span>}</div>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-auto">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox={`-2 -4 ${geometry.viewWidth + 4} ${geometry.viewHeight + 4}`} style={{ width: "100%", minWidth: 520, maxHeight: 760 }} role="img" aria-label="معاينة هندسية لنصف الأمام والخلف">
