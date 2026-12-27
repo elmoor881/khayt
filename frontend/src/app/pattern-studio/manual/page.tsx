@@ -7,13 +7,17 @@ import { PublicShell } from "@/components/shells";
 type Tool = "select" | "point" | "line" | "rectangle" | "curve" | "notch" | "grainline";
 type Shape =
   | { id: number; type: "point"; x: number; y: number }
-  | { id: number; type: "line" | "grainline"; x1: number; y1: number; x2: number; y2: number }
+  | { id: number; type: "line"; x1: number; y1: number; x2: number; y2: number }
+  | { id: number; type: "grainline"; x1: number; y1: number; x2: number; y2: number }
   | { id: number; type: "rectangle"; x: number; y: number; width: number; height: number }
   | { id: number; type: "curve"; x1: number; y1: number; cx: number; cy: number; x2: number; y2: number }
   | { id: number; type: "notch"; x: number; y: number; angle: number };
 
 const W = 1200;
 const H = 760;
+type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
+type ShapeInput = WithoutId<Shape>;
+
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "select", label: "تحديد وتحريك", hint: "اسحب نقطة أو شكلاً لتحريكه." },
   { id: "point", label: "نقطة", hint: "انقر لإضافة نقطة إنشاء." },
@@ -52,7 +56,7 @@ export default function ManualPatternPage() {
     };
   }
 
-  function add(shape: Omit<Shape, "id">) {
+  function add(shape: ShapeInput) {
     setShapes((current) => [...current, { ...shape, id: nextId.current++ } as Shape]);
   }
 
