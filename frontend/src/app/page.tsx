@@ -61,6 +61,7 @@ export default function HomePage() {
                 <Link href="/auth/register" className="kh-btn kh-btn-teal !px-5 !py-[0.68rem] !text-[0.84rem]">ابدأ مجاناً — إنشاء حساب</Link>
                 <Link href="/jobs" className="kh-btn kh-btn-glass-light !px-5 !py-[0.68rem] !text-[0.84rem]">تصفح الوظائف</Link>
                 <Link href="/production-orders" className="kh-btn kh-btn-glass-light !px-5 !py-[0.68rem] !text-[0.84rem]">طلبيات الإنتاج</Link>
+                <Link href="/pattern-studio" className="kh-btn kh-btn-glass-light !px-5 !py-[0.68rem] !text-[0.84rem]">استوديو الباترون الذكي</Link>
               </div>
               <p className="mt-5 text-[0.78rem] text-white/50 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#14a39d] shadow-[0_0_8px_#14a39d]" aria-hidden />
