@@ -95,10 +95,12 @@ async fn list_messages(State(state): State<SharedState>, headers: HeaderMap, Pat
     let allowed = if worker_id == user.id {
         true
     } else {
-        let m: Option<(uuid::Uuid,)> = sqlx::query_as(
-            "SELECT id FROM organization_members WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'",
+        // صاحب العمل: عضوية بصلاحية مراسلة أو دور مالك/مدير — لا تُقرأ النصوص بمجرد العضوية
+        let m: Option<(bool, String)> = sqlx::query_as(
+            "SELECT can_message, role FROM organization_members WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'",
         ).bind(org_id).bind(user.id).fetch_optional(&state.db).await?;
-        m.is_some() || user.user_type == "ADMIN"
+        m.map(|(can_msg, role)| can_msg || role == "OWNER" || role == "ADMIN").unwrap_or(false)
+            || user.user_type == "ADMIN"
     };
     if !allowed {
         return Err(AppError::Forbidden("المحادثة لا تخصك.".into()));
@@ -111,11 +113,11 @@ async fn list_messages(State(state): State<SharedState>, headers: HeaderMap, Pat
         "id": id, "sender_type": st, "sender_user_id": su, "body": body, "is_free": free,
         "created_at": at.to_rfc3339(),
     })).collect();
-    // وسم المقروء للجهة المقابلة
-    sqlx::query(&format!(
-        "UPDATE messages SET read_at = now() WHERE conversation_id = $1 AND read_at IS NULL AND sender_type = '{}'",
-        if worker_id == user.id { "EMPLOYER" } else { "WORKER" }
-    )).bind(conv_id).execute(&state.db).await?;
+    // وسم المقروء للجهة المقابلة — معامل مرتبط (لا SQL مُنسّق)
+    let viewer_side: &str = if worker_id == user.id { "EMPLOYER" } else { "WORKER" };
+    sqlx::query(
+        "UPDATE messages SET read_at = now() WHERE conversation_id = $1 AND read_at IS NULL AND sender_type = $2",
+    ).bind(conv_id).bind(viewer_side).execute(&state.db).await?;
     Ok(JsonRes(json!({ "messages": msgs })))
 }
 

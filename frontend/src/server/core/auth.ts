@@ -54,8 +54,9 @@ export function createSession(userId: string, activeOrgId: string | null): { tok
 export function destroySession(ctx: Ctx): void {
   const token = ctx.cookies[SESSION_COOKIE];
   if (token) run(`DELETE FROM user_sessions WHERE token_hash = ?`, sha256(token));
-  ctx.setCookie(`${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
-  ctx.setCookie(`${CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`);
+  const secure = secureCookieSuffix(ctx);
+  ctx.setCookie(`${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax;${secure} Max-Age=0`);
+  ctx.setCookie(`${CSRF_COOKIE}=; Path=/; SameSite=Lax;${secure} Max-Age=0`);
 }
 
 // إغلاق كل جلسات المستخدم عدا الجارية (بعد تغيير كلمة المرور مثلاً)
@@ -80,9 +81,22 @@ export function randomBytesBase(len: number): string {
   return out.slice(0, len);
 }
 
+// علامة Secure على كوكيز الجلسة عند التقديم عبر HTTPS (خلف وكلاء مثل Render)
+function secureCookieSuffix(ctx: Ctx): string {
+  try {
+    const proto = ctx.request?.headers?.get("x-forwarded-proto");
+    const url = ctx.request?.url || "";
+    if (proto === "https" || url.startsWith("https://")) return " Secure;";
+  } catch {
+    /* تُركت فارغة عمداً — الفشل يعني كوكي بدون Secure */
+  }
+  return "";
+}
+
 export function applySessionCookies(ctx: Ctx, s: { token: string; csrf: string }): void {
-  ctx.setCookie(`${SESSION_COOKIE}=${s.token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_DAYS * 86400}`);
-  ctx.setCookie(`${CSRF_COOKIE}=${s.csrf}; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_DAYS * 86400}`);
+  const secure = secureCookieSuffix(ctx);
+  ctx.setCookie(`${SESSION_COOKIE}=${s.token}; Path=/; HttpOnly; SameSite=Lax;${secure} Max-Age=${SESSION_TTL_DAYS * 86400}`);
+  ctx.setCookie(`${CSRF_COOKIE}=${s.csrf}; Path=/; SameSite=Lax;${secure} Max-Age=${SESSION_TTL_DAYS * 86400}`);
 }
 
 export function switchSessionOrg(ctx: Ctx, userId: string, orgId: string | null): void {
@@ -235,4 +249,13 @@ export function requireMessagingMember(ctx: Ctx): OrgContext {
 
 export function isAdminRole(role: string): boolean {
   return role === "OWNER" || role === "ADMIN";
+}
+
+// صلاحية التعديل داخل المنشأة (وظائف/طلبيات/تعاقدات) — مالك/مدير أو عضو تنفيذي (can_message)
+export function requireOrgEditor(ctx: Ctx): OrgContext {
+  const c = requireOrgMember(ctx);
+  if (!isAdminRole(c.member.role) && !c.member.can_message) {
+    throw errors.forbidden("هذا الإجراء يتطلب صلاحية مالك أو مدير أو عضواً تنفيذياً في المنشأة.");
+  }
+  return c;
 }

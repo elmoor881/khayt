@@ -10,7 +10,8 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/stats",
-    handler: () => {
+    handler: (ctx: Ctx) => {
+      requireAdmin(ctx);
       const counts = one<any>(`
         SELECT
           (SELECT COUNT(*) FROM users WHERE user_type='WORKER') AS workers,
@@ -322,10 +323,11 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/plans",
-    handler: () => {
+    handler: (ctx: Ctx) => {
+      requireAdmin(ctx);
       const plans = all<any>(`SELECT * FROM message_plans ORDER BY price ASC`);
       const packs = all<any>(`SELECT * FROM reserve_packs ORDER BY units ASC`);
-      const activeSubs = one<any>(`SELECT COUNT(*) AS c FROM subscriptions s JOIN message_plans p ON p.id = s.plan_id WHERE p.code = ?`);
+      const activeSubs = one<any>(`SELECT COUNT(*) AS c FROM subscriptions WHERE status IN ('ACTIVE','TRIAL')`);
       return json({ plans, reserve_packs: packs, subscribers_count: activeSubs?.c ?? 0 });
     },
   },
@@ -505,7 +507,7 @@ export const adminRoutes: RouteDef[] = [
       const invoice = one<any>(`SELECT * FROM invoices WHERE id = ?`, payment.invoice_id);
       if (!invoice || invoice.status !== "PENDING") throw new ApiError(409, "INVOICE_NOT_PENDING", "الفاتورة ليست في حالة انتظار.");
 
-      const orgOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1`, invoice.organization_id);
+      const orgOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1 AND status='ACTIVE'`, invoice.organization_id);
       let effectNote = "";
 
       if (invoice.action === "RESERVE_PACK" && invoice.reference_id) {
@@ -548,7 +550,7 @@ export const adminRoutes: RouteDef[] = [
       run(`UPDATE payments SET status = 'FAILED', confirmed_by = ?, confirmed_at = ? WHERE id = ?`, admin.id, now(), payment.id);
       const invoice = one<any>(`SELECT organization_id, description FROM invoices WHERE id = ?`, payment.invoice_id);
       audit(admin.id, invoice?.organization_id || null, "PAYMENT_REJECTED", { entity_type: "invoice", entity_id: payment.invoice_id, reason });
-      const orgOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1`, invoice?.organization_id);
+      const orgOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1 AND status='ACTIVE'`, invoice?.organization_id);
       for (const o of orgOwners) notify(o.user_id, "PAYMENT_REJECTED", "رُفضت الفاتورة", `${invoice?.description} — ${reason}`, "/employer/billing");
       return ok({ rejected: true });
     },
@@ -681,7 +683,7 @@ export const adminRoutes: RouteDef[] = [
       run(`UPDATE organization_verifications SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?`, status, admin.id, now(), ctx.params.id);
       if (status === "APPROVED") {
         run(`UPDATE organizations SET verification_status = 'APPROVED', updated_at = ? WHERE id = ?`, now(), v.organization_id);
-        if (v.doc_type === "سجل تجاري" || true) run(`UPDATE organizations SET profile_level = CASE WHEN profile_level = 'BASIC' THEN 'PROFESSIONAL' ELSE profile_level END WHERE id = ?`, v.organization_id);
+        if (v.doc_type === "سجل تجاري") run(`UPDATE organizations SET profile_level = CASE WHEN profile_level = 'BASIC' THEN 'PROFESSIONAL' ELSE profile_level END WHERE id = ?`, v.organization_id);
       } else {
         run(`UPDATE organizations SET verification_status = 'REJECTED', updated_at = ? WHERE id = ?`, now(), v.organization_id);
       }
@@ -696,7 +698,8 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/geo",
-    handler: () => {
+    handler: (ctx: Ctx) => {
+      requireAdmin(ctx);
       const governorates = all<any>(
         `SELECT g.id, g.name_ar, g.name_en, (SELECT COUNT(*) FROM cities c WHERE c.governorate_id = g.id) AS cities_count
          FROM governorates g ORDER BY g.id`
@@ -715,7 +718,7 @@ export const adminRoutes: RouteDef[] = [
       if (!nameAr) throw new ApiError(422, "MISSING_NAME", "اسم المحافظة مطلوب.");
       const dup = one<any>(`SELECT id FROM governorates WHERE name_ar = ?`, nameAr);
       if (dup) throw new ApiError(409, "ALREADY_EXISTS", "المحافظة موجودة.");
-      run(`INSERT INTO governorates (name_ar, name_en) VALUES (?, ?)`, nameAr, optStr(ctx, "name_en", 100));
+      run(`INSERT INTO governorates (name_ar, name_en) VALUES (?, ?)`, nameAr, optStr(ctx, "name_en", 100) ?? nameAr);
       audit(admin.id, null, "GOV_ADDED", { entity_type: "governorate", reason: `إضافة محافظة ${nameAr}` });
       return json({ created: true }, 201);
     },
@@ -772,7 +775,8 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/analytics",
-    handler: () => {
+    handler: (ctx: Ctx) => {
+      requireAdmin(ctx);
       const usersByType = all<any>(`SELECT user_type, COUNT(*) AS count FROM users GROUP BY user_type`);
       const orgsByType = all<any>(`SELECT org_type, COUNT(*) AS count FROM organizations GROUP BY org_type`);
       const jobsByStatus = all<any>(`SELECT status, COUNT(*) AS count FROM jobs GROUP BY status`);
@@ -826,7 +830,10 @@ export const adminRoutes: RouteDef[] = [
   {
     method: "GET",
     pattern: "/admin/settings",
-    handler: () => json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) }),
+    handler: (ctx: Ctx) => {
+      requireAdmin(ctx);
+      return json({ settings: all<any>(`SELECT key, value, description, updated_at FROM system_settings ORDER BY key`) });
+    },
   },
   {
     method: "PUT",

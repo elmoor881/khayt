@@ -719,6 +719,12 @@ CREATE TABLE IF NOT EXISTS uploaded_images (
 CREATE INDEX IF NOT EXISTS idx_images_owner ON uploaded_images(owner_user_id);
 CREATE INDEX IF NOT EXISTS idx_images_ctx ON uploaded_images(context, ref_id);
 
+-- ========= تحصين التكامل (نفس 0014 في خادم PostgreSQL) =========
+-- تقييم واحد لكل (اتفاقية، اتجاه) و(وظيفة، اتجاه) + عرض عمل قائم واحد
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_agreement_direction ON reviews(agreement_id, direction) WHERE agreement_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_job_direction ON reviews(job_id, direction) WHERE job_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_job_offers_pending ON job_offers(job_id, worker_user_id) WHERE status = 'PENDING';
+
 -- ========= سجل المخطط =========
 CREATE TABLE IF NOT EXISTS preview_meta (
   key TEXT PRIMARY KEY,

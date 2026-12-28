@@ -20,7 +20,15 @@ export const subscriptionsRoutes: RouteDef[] = [
       const renewalMode = ["AUTO", "MANUAL"].includes(String(ctx.body?.renewal_mode)) ? String(ctx.body.renewal_mode) : "MANUAL";
 
       if (plan.price === 0) {
-        // الباقة المجانية: تفعيل فوري
+        // الباقة المجانية: تفعيل فوري — لكن لا إعادة تفعيل لنفس الباقة المجانية القائمة (منع تصفير الرصيد)
+        const currentSub = one<any>(
+          `SELECT s.*, p.price AS plan_price FROM subscriptions s JOIN message_plans p ON p.id = s.plan_id
+           WHERE s.organization_id = ? AND s.status IN ('ACTIVE','TRIAL') ORDER BY s.created_at DESC LIMIT 1`,
+          oc.org.id
+        );
+        if (currentSub && currentSub.plan_id === plan.id && currentSub.plan_price === 0 && currentSub.current_period_end > now()) {
+          throw new ApiError(409, "FREE_PLAN_ACTIVE", "الباقة المجانية تعمل حالياً — تُجدد تلقائياً عند انتهاء الدورة، ولا يمكن إعادة تفعيلها لتصفير الرصيد.");
+        }
         const result = changePlan(oc.org.id, plan.id, user.id);
         run(`UPDATE subscriptions SET renewal_mode = ? WHERE id = ?`, renewalMode, result.subscription_id);
         return json({ subscription_id: result.subscription_id, status: "ACTIVE", plan: plan.name, invoice_id: null }, 201);

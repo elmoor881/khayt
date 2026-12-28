@@ -3,9 +3,12 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use axum::extract::DefaultBodyLimit;
+use axum::http::header::{HeaderName, HeaderValue};
 use axum::Router;
 use sqlx::postgres::PgPoolOptions;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
+use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
 
 mod config;
@@ -51,14 +54,50 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let state = Arc::new(AppState { db: pool, config: config.clone() });
 
+    // CORS مقيّد: فقط النطاقات المصرح بها (KHAYT_ALLOWED_ORIGINS) — الوكيل نفس الأصل لا يحتاج CORS أصلاً؛
+    // تركها مفتوحة بالكامل يعرّض الجلسات لسياسات أصل غير متوقعة.
+    let cors = match std::env::var("KHAYT_ALLOWED_ORIGINS") {
+        Ok(list) if !list.trim().is_empty() => {
+            let origins: Vec<HeaderValue> = list
+                .split(',')
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            CorsLayer::new()
+                .allow_origin(AllowOrigin::list(origins))
+                .allow_methods(tower_http::cors::Any)
+                .allow_headers(tower_http::cors::Any)
+        }
+        _ => CorsLayer::new(), // بلا ترويسات CORS — الطلبات عبر الوكيل نفس الأصل تعمل طبيعيًا
+    };
+
     let app: Router = routes::v1_router(state)
         .layer(TraceLayer::new_for_http())
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                .allow_headers(Any),
-        );
+        // ترويسات أمن على كل الردود
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("x-content-type-options"),
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("x-frame-options"),
+            HeaderValue::from_static("DENY"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("referrer-policy"),
+            HeaderValue::from_static("strict-origin-when-cross-origin"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("permissions-policy"),
+            HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("strict-transport-security"),
+            HeaderValue::from_static("max-age=31536000"),
+        ))
+        // سقف جسم الطلب: 5MB — يستوعب رفع الصور (4MB) ويمنع استنزاف الذاكرة
+        .layer(DefaultBodyLimit::max(5 * 1024 * 1024))
+        .layer(cors);
 
     let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
     tracing::info!("listening on http://{}", config.bind_addr);

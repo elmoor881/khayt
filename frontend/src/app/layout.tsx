@@ -17,7 +17,7 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://khayt-frontend.onrender.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://khayt-frontend.onrender.com"),
   title: {
     default: "KHAYT | خيط — كل مهارة تجد فرصتها",
     template: "%s | KHAYT خيط",

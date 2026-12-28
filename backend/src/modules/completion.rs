@@ -8,10 +8,10 @@ use axum::{Json as JsonRes, Router};
 use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
-use crate::modules::auth::{guard, org_context};
+use crate::modules::auth::{guard, org_context, org_editor_context};
 use crate::modules::credit_engine::balance_snapshot;
 use crate::modules::notifications::notify;
-use crate::security::{require_user, resolve_user};
+use crate::security::require_user;
 use crate::state::SharedState;
 
 pub fn router() -> Router<SharedState> {
@@ -99,9 +99,9 @@ pub fn page_params(q: &Value, default_limit: i64, max_limit: i64) -> (i64, i64, 
             _ => None,
         })
     };
-    let page = num("page").unwrap_or(1).max(1);
+    let page = num("page").unwrap_or(1).clamp(1, 1_000_000);
     let limit = num("limit").unwrap_or(default_limit).clamp(1, max_limit);
-    (page, limit, (page - 1) * limit)
+    (page, limit, (page - 1).saturating_mul(limit))
 }
 
 fn opt_str(body: &Value, key: &str, max_chars: usize) -> Option<String> {
@@ -411,7 +411,7 @@ async fn employer_jobs(State(state): State<SharedState>, headers: HeaderMap) -> 
          LEFT JOIN governorates g ON g.id = j.governorate_id
          LEFT JOIN specialties sp ON sp.id = j.specialty_id
          WHERE j.organization_id = $1
-         ORDER BY j.created_at DESC",
+         ORDER BY j.created_at DESC LIMIT 500",
     ).bind(ctx.org_id).fetch_all(&state.db).await?;
     let jobs: Vec<Value> = rows.into_iter().map(|r| json!({
         "id": r.id, "title": r.title, "employment_type": r.employment_type, "status": r.status,
@@ -427,16 +427,26 @@ async fn employer_jobs(State(state): State<SharedState>, headers: HeaderMap) -> 
 
 async fn create_job_offer(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/jobs/{id}/offers", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
-    let job: Option<(uuid::Uuid, String, uuid::Uuid)> = sqlx::query_as(
-        "SELECT id, title, organization_id FROM jobs WHERE id = $1",
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
+    let job: Option<(uuid::Uuid, String, uuid::Uuid, String)> = sqlx::query_as(
+        "SELECT id, title, organization_id, status::text FROM jobs WHERE id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
-    let (job_id, title, org_id) = job.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة ضمن منشأتك.".into()))?;
+    let (job_id, title, org_id, job_status) = job.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة ضمن منشأتك.".into()))?;
     if org_id != ctx.org_id {
         return Err(AppError::Forbidden("الوظيفة ليست ضمن منشأتك.".into()));
     }
+    if !["PUBLISHED", "REVIEWING"].contains(&job_status.as_str()) {
+        return Err(AppError::Forbidden("إرسال العروض متاح للوظائف المنشورة فقط.".into()));
+    }
     let worker_id: uuid::Uuid = body.get("worker_user_id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok())
         .ok_or_else(|| AppError::Unprocessable("worker_user_id مطلوب.".into()))?;
+    // لا عرض قائم مكر لنفس العامل على نفس الوظيفة
+    let dup: Option<(uuid::Uuid,)> = sqlx::query_as(
+        "SELECT id FROM job_offers WHERE job_id = $1 AND worker_user_id = $2 AND status = 'PENDING'",
+    ).bind(job_id).bind(worker_id).fetch_optional(&state.db).await?;
+    if dup.is_some() {
+        return Err(AppError::Conflict("هناك عرض قائم لنفس العامل على هذه الوظيفة.".into()));
+    }
     let profile: Option<(String,)> = sqlx::query_as("SELECT headline FROM worker_profiles WHERE user_id = $1")
         .bind(worker_id).fetch_optional(&state.db).await?;
     if profile.is_none() {
@@ -466,7 +476,7 @@ async fn worker_offers(State(state): State<SharedState>, headers: HeaderMap) -> 
          JOIN jobs j ON j.id = o.job_id
          JOIN organizations org ON org.id = j.organization_id
          WHERE o.worker_user_id = $1
-         ORDER BY o.created_at DESC",
+         ORDER BY o.created_at DESC LIMIT 500",
     ).bind(worker.id).fetch_all(&state.db).await?;
     let offers: Vec<Value> = rows.into_iter().map(|(id, status, wage, wage_type, start, message, created, responded, title, org_name)| json!({
         "id": id, "status": status, "wage": wage, "wage_type": wage_type,
@@ -552,7 +562,7 @@ async fn workshop_current(State(state): State<SharedState>, headers: HeaderMap) 
 
 async fn workshop_update(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/workshops/current", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     if ctx.org_type != "WORKSHOP" {
         return Err(AppError::Forbidden("هذه الواجهة للورش فقط.".into()));
     }
@@ -655,7 +665,7 @@ async fn workshop_update(State(state): State<SharedState>, headers: HeaderMap, J
 
 async fn workshop_accepting(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/workshops/current/accepting-orders", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     if ctx.org_type != "WORKSHOP" {
         return Err(AppError::Forbidden("هذه الواجهة للورش فقط.".into()));
     }
@@ -672,7 +682,7 @@ async fn workshop_accepting(State(state): State<SharedState>, headers: HeaderMap
 
 async fn review_offers(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/production-orders/{id}/review-offers", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let o: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT id, status::text FROM production_orders WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let (oid, status) = o.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة ضمن منشأتك.".into()))?;
@@ -691,12 +701,12 @@ async fn review_offers(State(state): State<SharedState>, headers: HeaderMap, Pat
 
 async fn start_production(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/production-orders/{id}/start-production", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
-    let agr: Option<(uuid::Uuid, uuid::Uuid, uuid::Uuid, String, bool, bool)> = sqlx::query_as(
-        "SELECT a.id, a.factory_organization_id, a.workshop_organization_id, a.status::text, a.signed_factory_at IS NOT NULL, a.signed_workshop_at IS NOT NULL
-         FROM production_agreements a WHERE a.order_id = $1",
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
+    let agr: Option<(uuid::Uuid, uuid::Uuid, uuid::Uuid, String, bool, bool, String)> = sqlx::query_as(
+        "SELECT a.id, a.factory_organization_id, a.workshop_organization_id, a.status::text, a.signed_factory_at IS NOT NULL, a.signed_workshop_at IS NOT NULL, po.status::text
+         FROM production_agreements a JOIN production_orders po ON po.id = a.order_id WHERE a.order_id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
-    let (agr_id, factory_org, workshop_org, status, signed_factory, signed_workshop) =
+    let (agr_id, factory_org, workshop_org, status, signed_factory, signed_workshop, order_status) =
         agr.ok_or_else(|| AppError::NotFound("لا توجد اتفاقية لهذه الطلبية.".into()))?;
     if factory_org != ctx.org_id && workshop_org != ctx.org_id {
         return Err(AppError::Forbidden("الطلبية ليست ضمن تعاقدات منشأتك.".into()));
@@ -704,14 +714,17 @@ async fn start_production(State(state): State<SharedState>, headers: HeaderMap, 
     if status != "ACTIVE" || !signed_factory || !signed_workshop {
         return Err(AppError::Forbidden("بدء الإنتاج يتطلب توقيع الاتفاقية من الطرفين.".into()));
     }
-    sqlx::query("UPDATE production_orders SET status = 'IN_PRODUCTION', updated_at = now() WHERE id = $1").bind(id).execute(&state.db).await?;
+    if order_status != "AWARDED" {
+        return Err(AppError::Conflict("بدء التنفيذ متاح للطلبيات المرسّاة فقط (AWARDED) — الطلبية في حالة متقدمة.".into()));
+    }
+    sqlx::query("UPDATE production_orders SET status = 'IN_PRODUCTION', updated_at = now() WHERE id = $1 AND status = 'AWARDED'").bind(id).execute(&state.db).await?;
     sqlx::query("UPDATE production_milestones SET status = 'IN_PROGRESS' WHERE agreement_id = $1 AND seq = 1").bind(agr_id).execute(&state.db).await?;
     Ok(JsonRes(json!({ "status": "IN_PRODUCTION" })))
 }
 
 async fn cancel_order(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/production-orders/{id}/cancel", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let o: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT organization_id, status::text FROM production_orders WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let (org_id, status) = o.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة ضمن منشأتك.".into()))?;
@@ -722,6 +735,9 @@ async fn cancel_order(State(state): State<SharedState>, headers: HeaderMap, Path
         return Err(AppError::Forbidden("لا يمكن إلغاء طلبية مكتملة أو ملغاة.".into()));
     }
     sqlx::query("UPDATE production_orders SET status = 'CANCELLED', updated_at = now() WHERE id = $1").bind(id).execute(&state.db).await?;
+    // إلغاء الاتفاقية المرتبطة أيضاً — لا تبقى نشطة على طلبية ملغاة
+    sqlx::query("UPDATE production_agreements SET status = 'CANCELLED' WHERE order_id = $1 AND status IN ('ACTIVE','DISPUTED')")
+        .bind(id).execute(&state.db).await?;
     Ok(JsonRes(json!({ "status": "CANCELLED" })))
 }
 
@@ -829,7 +845,7 @@ async fn agreements_mine(State(state): State<SharedState>, headers: HeaderMap) -
          FROM production_agreements a
          JOIN production_orders po ON po.id = a.order_id
          WHERE a.factory_organization_id = $1 OR a.workshop_organization_id = $1
-         ORDER BY a.created_at DESC",
+         ORDER BY a.created_at DESC LIMIT 200",
     ).bind(ctx.org_id).fetch_all(&state.db).await?;
     let mut agreements = Vec::new();
     for a in &rows {
@@ -895,14 +911,25 @@ async fn agreement_detail(State(state): State<SharedState>, headers: HeaderMap, 
 
 async fn sign_agreement(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/agreements/{id}/sign", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
-    let agr: Option<(uuid::Uuid, uuid::Uuid, uuid::Uuid)> = sqlx::query_as(
-        "SELECT id, factory_organization_id, workshop_organization_id FROM production_agreements WHERE id = $1",
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
+    let agr: Option<(uuid::Uuid, uuid::Uuid, uuid::Uuid, String, bool, bool)> = sqlx::query_as(
+        "SELECT id, factory_organization_id, workshop_organization_id, status::text, signed_factory_at IS NOT NULL, signed_workshop_at IS NOT NULL
+         FROM production_agreements WHERE id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
-    let (agr_id, factory_org, workshop_org) = agr.ok_or_else(|| AppError::NotFound("الاتفاقية غير موجودة.".into()))?;
+    let (agr_id, factory_org, workshop_org, status, signed_factory, signed_workshop) =
+        agr.ok_or_else(|| AppError::NotFound("الاتفاقية غير موجودة.".into()))?;
+    if status != "ACTIVE" {
+        return Err(AppError::Forbidden("توقيع اتفاقية غير نشطة غير ممكن.".into()));
+    }
     if factory_org == ctx.org_id {
+        if signed_factory {
+            return Err(AppError::Conflict("وقّعت منشأتك هذه الاتفاقية مسبقاً.".into()));
+        }
         sqlx::query("UPDATE production_agreements SET signed_factory_at = now() WHERE id = $1").bind(agr_id).execute(&state.db).await?;
     } else if workshop_org == ctx.org_id {
+        if signed_workshop {
+            return Err(AppError::Conflict("وقّعت منشأتك هذه الاتفاقية مسبقاً.".into()));
+        }
         sqlx::query("UPDATE production_agreements SET signed_workshop_at = now() WHERE id = $1").bind(agr_id).execute(&state.db).await?;
     } else {
         return Err(AppError::Forbidden("الاتفاقية ليست ضمن منشأتك.".into()));
@@ -912,7 +939,7 @@ async fn sign_agreement(State(state): State<SharedState>, headers: HeaderMap, Pa
 
 async fn review_delivery(State(state): State<SharedState>, headers: HeaderMap, Path((agr_id, delivery_id)): Path<(uuid::Uuid, uuid::Uuid)>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/agreements/{id}/deliveries/{did}", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let agr: Option<(uuid::Uuid, uuid::Uuid)> = sqlx::query_as(
         "SELECT order_id, factory_organization_id FROM production_agreements WHERE id = $1",
     ).bind(agr_id).fetch_optional(&state.db).await?;
@@ -985,7 +1012,7 @@ async fn workshop_bids(State(state): State<SharedState>, headers: HeaderMap) -> 
          JOIN organizations o ON o.id = po.organization_id
          LEFT JOIN governorates g ON g.id = o.governorate_id
          WHERE b.bidder_organization_id = $1
-         ORDER BY b.created_at DESC",
+         ORDER BY b.created_at DESC LIMIT 500",
     ).bind(ctx.org_id).fetch_all(&state.db).await?;
     let bids: Vec<Value> = rows.into_iter().map(|r| json!({
         "id": r.id, "order_id": r.order_id, "bidder_organization_id": r.bidder_organization_id,
@@ -1003,7 +1030,7 @@ async fn workshop_bids(State(state): State<SharedState>, headers: HeaderMap) -> 
 
 async fn update_bid(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/workshop/bids/{id}", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let b: Option<(uuid::Uuid, uuid::Uuid, String, f64, f64, i32, Option<i32>, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT id, order_id, status::text, unit_price, total_price, duration_days, monthly_capacity, conditions, notes
          FROM production_bids WHERE id = $1 AND bidder_organization_id = $2",
@@ -1022,7 +1049,7 @@ async fn update_bid(State(state): State<SharedState>, headers: HeaderMap, Path(i
     }
     sqlx::query(
         "UPDATE production_bids SET unit_price = $1, total_price = $2, duration_days = $3,
-                monthly_capacity = $4, conditions = $5, notes = $6, created_at = now()
+                monthly_capacity = $4, conditions = $5, notes = $6
          WHERE id = $7",
     )
     .bind(opt_f64(&body, "unit_price", 0.01, 100_000.0).unwrap_or(unit))
@@ -1041,10 +1068,18 @@ async fn update_bid(State(state): State<SharedState>, headers: HeaderMap, Path(i
 async fn report_conversation(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/conversations/{id}/report", &headers)?;
     let user = require_user(&state.db, &headers).await?;
-    let conv: Option<(uuid::Uuid,)> = sqlx::query_as("SELECT id FROM conversations WHERE id = $1")
-        .bind(id).fetch_optional(&state.db).await?;
-    if conv.is_none() {
-        return Err(AppError::NotFound("المحادثة غير موجودة.".into()));
+    // الإبلاغ من أطراف المحادثة فقط — لا بلاغات عشوائية على محادثات الآخرين
+    let conv: Option<(uuid::Uuid, uuid::Uuid)> = sqlx::query_as(
+        "SELECT organization_id, worker_user_id FROM conversations WHERE id = $1",
+    ).bind(id).fetch_optional(&state.db).await?;
+    let (conv_org, conv_worker) = conv.ok_or_else(|| AppError::NotFound("المحادثة غير موجودة.".into()))?;
+    if user.id != conv_worker && user.user_type != "ADMIN" {
+        let m: Option<(uuid::Uuid,)> = sqlx::query_as(
+            "SELECT id FROM organization_members WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'",
+        ).bind(conv_org).bind(user.id).fetch_optional(&state.db).await?;
+        if m.is_none() {
+            return Err(AppError::Forbidden("الإبلاغ من أطراف المحادثة فقط.".into()));
+        }
     }
     let reason = body.get("reason").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if reason.chars().count() < 5 {
@@ -1242,7 +1277,8 @@ async fn admin_subscription_action(State(state): State<SharedState>, headers: He
 }
 
 // تجديد دورة الاشتراك — لا انتقال للمخصصة، الاحتياطي محفوظ (5.11)
-async fn renew_subscription(db: &sqlx::PgPool, sub_id: uuid::Uuid, _performed_by: Option<uuid::Uuid>) -> AppResult<()> {
+// subscription_id UNIQUE في message_entitlements — التجديد يحدّث الصف نفسه ولا يُدرج جديداً
+pub(crate) async fn renew_subscription(db: &sqlx::PgPool, sub_id: uuid::Uuid, _performed_by: Option<uuid::Uuid>) -> AppResult<()> {
     let plan: Option<(uuid::Uuid, uuid::Uuid, i32, i32, String)> = sqlx::query_as(
         "SELECT p.id, s.organization_id, p.included_messages, p.unique_worker_limit, p.billing_period
          FROM subscriptions s JOIN message_plans p ON p.id = s.plan_id WHERE s.id = $1",
@@ -1252,12 +1288,19 @@ async fn renew_subscription(db: &sqlx::PgPool, sub_id: uuid::Uuid, _performed_by
     let mut tx = db.begin().await?;
     sqlx::query("UPDATE subscriptions SET status = 'ACTIVE', current_period_start = now(), current_period_end = now() + make_interval(days => $1), updated_at = now() WHERE id = $2")
         .bind(days).bind(sub_id).execute(&mut *tx).await?;
-    sqlx::query(
-        "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
-         VALUES ($1, $2, $3, $4, 0, $5, now())",
+    let updated = sqlx::query(
+        "UPDATE message_entitlements SET allocated_messages = $1, used_messages = 0, unique_worker_limit = $2 WHERE subscription_id = $3",
     )
-    .bind(uuid::Uuid::new_v4()).bind(sub_id).bind(org_id).bind(msgs).bind(workers)
+    .bind(msgs).bind(workers).bind(sub_id)
     .execute(&mut *tx).await?;
+    if updated.rows_affected() == 0 {
+        sqlx::query(
+            "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
+             VALUES ($1, $2, $3, $4, 0, $5, now())",
+        )
+        .bind(uuid::Uuid::new_v4()).bind(sub_id).bind(org_id).bind(msgs).bind(workers)
+        .execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     let _ = plan_id;
     Ok(())
@@ -1553,7 +1596,7 @@ async fn admin_reserve_pack_update(State(state): State<SharedState>, headers: He
 /// PUT /jobs/{id} — تعديل وظيفة (غير مغلقة/مقبولة) لمنشأتها
 pub async fn update_job(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/jobs/{id}", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let j: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT organization_id, status::text FROM jobs WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let (org_id, status) = j.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
@@ -1637,7 +1680,7 @@ pub async fn update_org(State(state): State<SharedState>, headers: HeaderMap, Pa
 /// PUT /production-orders/{id} — تعديل مسودة طلبية (4.5: كل تعديل لاحق بموافقة الأطراف)
 pub async fn update_order(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/production-orders/{id}", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let o: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT organization_id, status::text FROM production_orders WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let (org_id, status) = o.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة ضمن منشأتك.".into()))?;

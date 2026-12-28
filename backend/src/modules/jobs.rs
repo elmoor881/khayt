@@ -7,7 +7,7 @@ use axum::{Json as JsonRes, Router};
 use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
-use crate::modules::auth::{guard, org_context};
+use crate::modules::auth::{guard, org_context, org_editor_context};
 use crate::modules::credit_engine::assert_plan_limit;
 use crate::security::require_user;
 use crate::state::SharedState;
@@ -27,6 +27,11 @@ async fn list_public(State(state): State<SharedState>, Query(q): Query<Value>) -
     // فلاتر + تصفيح + بطاقة مطابقة لطبقة المعاينة — ترقيم معاملات ديناميكي متجاور دائماً
     let (page, limit, offset) = crate::modules::completion::page_params(&q, 20, 100);
     let status = q.get("status").and_then(|v| v.as_str()).unwrap_or("PUBLISHED").to_string();
+    // حالات العرض للعامة — المسودات تظهر ضمن وظائف المنشأة فقط
+    const PUBLIC_JOB_STATUSES: &[&str] = &["PUBLISHED", "REVIEWING", "ACCEPTED"];
+    if status != "ALL" && !PUBLIC_JOB_STATUSES.contains(&status.as_str()) {
+        return Err(AppError::Unprocessable("حالة الوظيفة غير متاحة للعرض العام — استخدم قائمة وظائف منشأتك.".into()));
+    }
     let gov: Option<i32> = crate::modules::completion::qnum(&q, "governorate").map(|v| v as i32);
     let etype = q.get("employment_type").and_then(|v| v.as_str()).map(|s| s.to_string());
     let text = q.get("q").and_then(|v| v.as_str()).map(|s| format!("%{s}%"));
@@ -155,7 +160,29 @@ async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): 
          WHERE j.id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
     let r = r.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
-    sqlx::query("UPDATE jobs SET views_count = views_count + 1 WHERE id = $1").bind(id).execute(&state.db).await?;
+    // المسودات: أصحاب المنشأة فقط — لا تُكشف للزوار
+    if r.status == "DRAFT" {
+        let me = crate::security::resolve_user(&state.db, &headers).await;
+        let allowed = match me {
+            Some(u) => {
+                if u.user_type == "ADMIN" {
+                    true
+                } else {
+                    let m: Option<(uuid::Uuid,)> = sqlx::query_as(
+                        "SELECT id FROM organization_members WHERE user_id = $1 AND organization_id = $2 AND status = 'ACTIVE'",
+                    ).bind(u.id).bind(r.organization_id).fetch_optional(&state.db).await?;
+                    m.is_some()
+                }
+            }
+            None => false,
+        };
+        if !allowed {
+            return Err(AppError::NotFound("الوظيفة غير موجودة.".into()));
+        }
+    } else {
+        sqlx::query("UPDATE jobs SET views_count = views_count + 1 WHERE id = $1 AND status::text IN ('PUBLISHED','REVIEWING','ACCEPTED')")
+            .bind(id).execute(&state.db).await?;
+    }
     let requirements: Vec<(String,)> = sqlx::query_as("SELECT requirement FROM job_requirements WHERE job_id = $1")
         .bind(id).fetch_all(&state.db).await?;
     // تقديمي أنا (إن وُجدت جلسة)
@@ -194,7 +221,7 @@ async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): 
 
 async fn publish(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/jobs/{id}/publish"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let n = sqlx::query("UPDATE jobs SET status = 'PUBLISHED', updated_at = now() WHERE id = $1 AND organization_id = $2 AND status = 'DRAFT'")
         .bind(id).bind(ctx.org_id).execute(&state.db).await?;
     if n.rows_affected() == 0 {
@@ -205,7 +232,7 @@ async fn publish(State(state): State<SharedState>, headers: HeaderMap, Path(id):
 
 async fn close(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/jobs/{id}/close"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let n = sqlx::query("UPDATE jobs SET status = 'CLOSED', closed_at = now(), updated_at = now() WHERE id = $1 AND organization_id = $2")
         .bind(id).bind(ctx.org_id).execute(&state.db).await?;
     if n.rows_affected() == 0 {
@@ -227,7 +254,7 @@ async fn apply(State(state): State<SharedState>, headers: HeaderMap, Path(id): P
         return Err(AppError::Forbidden("التقديم متاح للوظائف المنشورة فقط.".into()));
     }
     let app_id = uuid::Uuid::new_v4();
-    sqlx::query(
+    let ins = sqlx::query(
         "INSERT INTO job_applications (id, job_id, worker_user_id, status, cover_note, expected_wage, created_at, updated_at)
          VALUES ($1, $2, $3, 'SENT', $4, $5, now(), now())
          ON CONFLICT (job_id, worker_user_id) DO NOTHING",
@@ -235,12 +262,16 @@ async fn apply(State(state): State<SharedState>, headers: HeaderMap, Path(id): P
      .bind(body.get("cover_note").and_then(|v| v.as_str()))
      .bind(body.get("expected_wage").and_then(|v| v.as_f64()))
      .execute(&state.db).await?;
+    if ins.rows_affected() == 0 {
+        // لا تكرار ولا تضخيم للعدّاد — الطلب المكرر يُرفض بوضوح
+        return Err(AppError::Conflict("سبق أن تقدمت لهذه الوظيفة.".into()));
+    }
     sqlx::query("UPDATE jobs SET applications_count = applications_count + 1 WHERE id = $1").bind(id).execute(&state.db).await?;
     Ok(JsonRes(json!({ "application": { "id": app_id, "status": "SENT" } })))
 }
 
 async fn applications(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let owner: Option<(uuid::Uuid, String)> = sqlx::query_as("SELECT organization_id, status FROM jobs WHERE id = $1")
         .bind(id).fetch_optional(&state.db).await?;
     let (org_id, status) = owner.ok_or_else(|| AppError::NotFound("الوظيفة غير موجودة.".into()))?;
@@ -252,7 +283,8 @@ async fn applications(State(state): State<SharedState>, headers: HeaderMap, Path
     }
     let rows: Vec<(uuid::Uuid, uuid::Uuid, String, Option<String>, String)> = sqlx::query_as(
         "SELECT a.id, a.worker_user_id, u.full_name, a.cover_note, a.status::text
-         FROM job_applications a JOIN users u ON u.id = a.worker_user_id WHERE a.job_id = $1",
+         FROM job_applications a JOIN users u ON u.id = a.worker_user_id WHERE a.job_id = $1
+         ORDER BY a.created_at DESC LIMIT 500",
     ).bind(id).fetch_all(&state.db).await?;
     let apps: Vec<Value> = rows.into_iter().map(|(aid, w, name, note, st)| json!({
         "id": aid, "worker_user_id": w, "full_name": name, "cover_note": note, "status": st,
@@ -262,10 +294,26 @@ async fn applications(State(state): State<SharedState>, headers: HeaderMap, Path
 
 async fn decide_application(State(state): State<SharedState>, headers: HeaderMap, Path((_job_id, app_id)): Path<(uuid::Uuid, uuid::Uuid)>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/jobs", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let status = body.get("status").and_then(|v| v.as_str()).unwrap_or("");
     if !["VIEWED", "SHORTLISTED", "ACCEPTED", "REJECTED"].contains(&status) {
         return Err(AppError::Unprocessable("حالة التقديم غير صالحة.".into()));
+    }
+    // حد القبول = العدد المطلوب (headcount) — لا قبول يتجاوز المطلوب
+    if status == "ACCEPTED" {
+        let cur: Option<(i32,)> = sqlx::query_as(
+            "SELECT j.headcount FROM jobs j JOIN job_applications a ON a.job_id = j.id 
+             WHERE a.id = $1 AND j.organization_id = $2",
+        ).bind(app_id).bind(ctx.org_id).fetch_optional(&state.db).await?;
+        if let Some((headcount,)) = cur {
+            let accepted: (i64,) = sqlx::query_as(
+                "SELECT COUNT(*) FROM job_applications x JOIN jobs j ON j.id = x.job_id 
+                 WHERE j.organization_id = $1 AND x.job_id = (SELECT job_id FROM job_applications WHERE id = $2) AND x.status = 'ACCEPTED' AND x.id != $2",
+            ).bind(ctx.org_id).bind(app_id).fetch_one(&state.db).await?;
+            if accepted.0 >= headcount as i64 {
+                return Err(AppError::Conflict(format!("استُكمل العدد المطلوب من القبولات ({headcount}) — لا يمكن قبول المزيد.")));
+            }
+        }
     }
     let n = sqlx::query(
         "UPDATE job_applications a SET status = $1, updated_at = now()
@@ -275,8 +323,19 @@ async fn decide_application(State(state): State<SharedState>, headers: HeaderMap
         return Err(AppError::NotFound("التقديم غير موجود ضمن منشأتك.".into()));
     }
     if status == "ACCEPTED" {
-        sqlx::query("UPDATE jobs SET status = 'ACCEPTED', updated_at = now() WHERE id = (SELECT job_id FROM job_applications WHERE id = $1)")
-            .bind(app_id).execute(&state.db).await?;
+        // إغلاق بقية التقديمات عند استيفاء العدد المطلوب فقط
+        let row: Option<(uuid::Uuid, i32, i64)> = sqlx::query_as(
+            "SELECT j.id, j.headcount, (SELECT COUNT(*) FROM job_applications x WHERE x.job_id = j.id AND x.status = 'ACCEPTED') 
+             FROM jobs j WHERE j.id = (SELECT job_id FROM job_applications WHERE id = $1) AND j.organization_id = $2",
+        ).bind(app_id).bind(ctx.org_id).fetch_optional(&state.db).await?;
+        if let Some((job_uuid, headcount, accepted)) = row {
+            if accepted >= headcount as i64 {
+                sqlx::query("UPDATE jobs SET status = 'ACCEPTED', updated_at = now() WHERE id = $1")
+                    .bind(job_uuid).execute(&state.db).await?;
+                sqlx::query("UPDATE job_applications SET status = 'REJECTED', updated_at = now() WHERE job_id = $1 AND id != $2 AND status IN ('SENT','VIEWED','SHORTLISTED')")
+                    .bind(job_uuid).bind(app_id).execute(&state.db).await?;
+            }
+        }
     }
     Ok(JsonRes(json!({ "status": status })))
 }
@@ -286,7 +345,7 @@ async fn my_applications(State(state): State<SharedState>, headers: HeaderMap) -
     let rows: Vec<(uuid::Uuid, String, String)> = sqlx::query_as(
         "SELECT a.id, j.title, a.status::text
          FROM job_applications a JOIN jobs j ON j.id = a.job_id
-         WHERE a.worker_user_id = $1 ORDER BY a.created_at DESC",
+         WHERE a.worker_user_id = $1 ORDER BY a.created_at DESC LIMIT 200",
     ).bind(user.id).fetch_all(&state.db).await?;
     let apps: Vec<Value> = rows.into_iter().map(|(id, title, status)| json!({
         "id": id, "title": title, "status": status,

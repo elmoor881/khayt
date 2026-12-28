@@ -2,7 +2,7 @@
 import { Ctx, RouteDef, json, ok, errors, ApiError, optStr, optInt, optNum, pageParams } from "@/server/route-types";
 import { one, all, run, now, randomUUID } from "@/server/core/db";
 import { createHash } from "node:crypto";
-import { requireUser, requireWorker, requireOrgMember, isAdminRole } from "@/server/core/auth";
+import { requireUser, requireWorker, requireOrgMember, requireOrgEditor, isAdminRole } from "@/server/core/auth";
 import { assertPlanLimit } from "@/server/core/engine";
 import { notify, audit, listEnum } from "@/server/core/lib";
 
@@ -58,7 +58,7 @@ export const jobsRoutes: RouteDef[] = [
           if (s) run(`INSERT INTO job_requirements (job_id, requirement) VALUES (?, ?)`, id, s.slice(0, 300));
         }
       }
-      audit(ctx.body?._actor || null, oc.org.id, "JOB_CREATED", { entity_type: "job", entity_id: id, reason: `نشر وظيفة: ${title}` });
+      audit(oc.member.user_id || null, oc.org.id, "JOB_CREATED", { entity_type: "job", entity_id: id, reason: `نشر وظيفة: ${title}` });
       return json({ job: { id, status } }, 201);
     },
   },
@@ -68,6 +68,11 @@ export const jobsRoutes: RouteDef[] = [
     handler: (ctx: Ctx) => {
       const { page, limit, offset } = pageParams(ctx, 20);
       const status = ctx.query.get("status") || "PUBLISHED";
+      // حالات العرض للعامة — المسودات تظهر ضمن وظائف المنشأة فقط
+      const PUBLIC_JOB_STATUSES = ["PUBLISHED", "REVIEWING", "ACCEPTED"];
+      if (status !== "ALL" && !PUBLIC_JOB_STATUSES.includes(status)) {
+        throw new ApiError(422, "BAD_STATUS", "حالة الوظيفة غير متاحة للعرض العام — استخدم قائمة وظائف منشأتك.");
+      }
       const gov = ctx.query.get("governorate");
       const etype = ctx.query.get("employment_type");
       const q = ctx.query.get("q");
@@ -109,7 +114,16 @@ export const jobsRoutes: RouteDef[] = [
         ctx.params.id
       );
       if (!j) throw errors.notFound("الوظيفة غير موجودة.");
-      run(`UPDATE jobs SET views_count = views_count + 1 WHERE id = ?`, ctx.params.id);
+      // المسودات: أصحاب المنشأة فقط — لا تُكشف للزوار
+      if (j.status === "DRAFT") {
+        const viewer = ctx.cookies["khayt_session"] ? one<any>(`SELECT u.id, u.user_type FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, requireHash(ctx)) : null;
+        const viewerOrgs = viewer ? all<any>(`SELECT organization_id FROM organization_members WHERE user_id = ? AND status='ACTIVE'`, viewer.id).map((r: any) => r.organization_id) : [];
+        if (!viewer || (!viewerOrgs.includes(j.organization_id) && viewer.user_type !== "ADMIN")) {
+          throw errors.notFound("الوظيفة غير موجودة.");
+        }
+      } else {
+        run(`UPDATE jobs SET views_count = views_count + 1 WHERE id = ? AND status IN ('PUBLISHED','REVIEWING','ACCEPTED')`, ctx.params.id);
+      }
       const requirements = all<any>(`SELECT requirement FROM job_requirements WHERE job_id = ?`, ctx.params.id);
       const myApplication = ctx.cookies["khayt_session"]
         ? ((): any => {
@@ -134,7 +148,7 @@ export const jobsRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/jobs/:id",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j) throw errors.notFound("الوظيفة غير موجودة.");
       if (j.organization_id !== oc.org.id) throw errors.forbidden("الوظيفة ليست ضمن منشأتك.");
@@ -166,7 +180,7 @@ export const jobsRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/jobs/:id/publish",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j) throw errors.notFound("الوظيفة غير موجودة.");
       if (j.organization_id !== oc.org.id) throw errors.forbidden("الوظيفة ليست ضمن منشأتك.");
@@ -180,7 +194,7 @@ export const jobsRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/jobs/:id/close",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j || j.organization_id !== oc.org.id) throw errors.notFound("الوظيفة غير موجودة ضمن منشأتك.");
       run(`UPDATE jobs SET status = 'CLOSED', closed_at = ?, updated_at = ? WHERE id = ?`, now(), now(), ctx.params.id);
@@ -221,7 +235,7 @@ export const jobsRoutes: RouteDef[] = [
     method: "GET",
     pattern: "/jobs/:id/applications",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j || j.organization_id !== oc.org.id) throw errors.notFound("الوظيفة غير موجودة ضمن منشأتك.");
       // فتح التقديمات يحول الحالة إلى Reviewing
@@ -246,17 +260,28 @@ export const jobsRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/jobs/:id/applications/:appId",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j || j.organization_id !== oc.org.id) throw errors.notFound("الوظيفة غير موجودة ضمن منشأتك.");
       const app = one<any>(`SELECT * FROM job_applications WHERE id = ? AND job_id = ?`, ctx.params.appId, ctx.params.id);
       if (!app) throw errors.notFound("التقديم غير موجود.");
       const status = String(ctx.body?.status || "");
       if (!["VIEWED", "SHORTLISTED", "ACCEPTED", "REJECTED"].includes(status)) throw new ApiError(422, "BAD_STATUS", "حالة التقديم غير صالحة.");
+      if (status === "ACCEPTED") {
+        // حد القبول = العدد المطلوب (headcount) — لا قبول يتجاوز المطلوب
+        const already = one<any>(`SELECT COUNT(*) AS c FROM job_applications WHERE job_id = ? AND status = 'ACCEPTED' AND id != ?`, ctx.params.id, app.id);
+        if (already.c >= j.headcount) {
+          throw new ApiError(409, "HEADCOUNT_FULL", `استُكمل العدد المطلوب من القبولات (${j.headcount}) — لا يمكن قبول المزيد.`);
+        }
+      }
       run(`UPDATE job_applications SET status = ?, updated_at = ? WHERE id = ?`, status, now(), app.id);
       if (status === "ACCEPTED") {
-        run(`UPDATE jobs SET status = 'ACCEPTED', updated_at = ? WHERE id = ?`, now(), ctx.params.id);
-        run(`UPDATE job_applications SET status = 'REJECTED', updated_at = ? WHERE job_id = ? AND id != ? AND status IN ('SENT','VIEWED','SHORTLISTED')`, now(), ctx.params.id, app.id);
+        // إغلاق بقية التقديمات عند استيفاء العدد المطلوب فقط
+        const acceptedNow = one<any>(`SELECT COUNT(*) AS c FROM job_applications WHERE job_id = ? AND status = 'ACCEPTED'`, ctx.params.id);
+        if (acceptedNow.c >= j.headcount) {
+          run(`UPDATE jobs SET status = 'ACCEPTED', updated_at = ? WHERE id = ?`, now(), ctx.params.id);
+          run(`UPDATE job_applications SET status = 'REJECTED', updated_at = ? WHERE job_id = ? AND id != ? AND status IN ('SENT','VIEWED','SHORTLISTED')`, now(), ctx.params.id, app.id);
+        }
       }
       const statusAr: Record<string, string> = { VIEWED: "تمت المشاهدة", SHORTLISTED: "القائمة المختصرة", ACCEPTED: "قبول", REJECTED: "رفض" };
       notify(app.worker_user_id, "APPLICATION_STATUS", "تحديث تقديمك", `${statusAr[status]} — وظيفة «${j.title}».`, `/worker/applications`);
@@ -268,10 +293,13 @@ export const jobsRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/jobs/:id/offers",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const j = one<any>(`SELECT * FROM jobs WHERE id = ?`, ctx.params.id);
       if (!j || j.organization_id !== oc.org.id) throw errors.notFound("الوظيفة غير موجودة ضمن منشأتك.");
+      if (!["PUBLISHED", "REVIEWING"].includes(j.status)) throw errors.forbidden("إرسال العروض متاح للوظائف المنشورة فقط.");
       const workerId = String(ctx.body?.worker_user_id || "");
+      const dupOffer = one<any>(`SELECT id FROM job_offers WHERE job_id = ? AND worker_user_id = ? AND status = 'PENDING'`, ctx.params.id, workerId);
+      if (dupOffer) throw new ApiError(409, "ALREADY_OFFERED", "هناك عرض قائم لنفس العامل على هذه الوظيفة.");
       const profile = one<any>(`SELECT headline FROM worker_profiles WHERE user_id = ?`, workerId);
       if (!profile) throw errors.notFound("الملف غير موجود.");
       const id = randomUUID();

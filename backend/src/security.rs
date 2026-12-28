@@ -122,8 +122,8 @@ pub fn parse_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     None
 }
 
-pub fn set_cookie_header(name: &str, value: &str, max_age_days: i64) -> String {
-    cookie_header(name, value, max_age_days, true)
+pub fn set_cookie_header(name: &str, value: &str, max_age_days: i64, secure: bool) -> String {
+    cookie_header(name, value, max_age_days, true, secure)
 }
 
 /// توحيد رقم موبايل مصري إلى 01[0/1/2/5]+8 أرقام؛ يعيد None إن لم يطابق.
@@ -148,9 +148,28 @@ pub fn normalize_egypt_phone(raw: &str) -> Option<String> {
 }
 
 /// كوكي بخيارات: الجلسة HttpOnly، وتوكن CSRF قابل للقراءة من المتصفح (double-submit — 13)
-pub fn cookie_header(name: &str, value: &str, max_age_days: i64, http_only: bool) -> String {
+/// secure: تُضاف عند التقديم عبر HTTPS (خلف وكيل موثوق مثل Render)
+pub fn cookie_header(name: &str, value: &str, max_age_days: i64, http_only: bool, secure: bool) -> String {
     let hp = if http_only { "HttpOnly; " } else { "" };
-    format!("{name}={value}; Path=/; {hp}SameSite=Lax; Max-Age={}", max_age_days * 86400)
+    let sp = if secure { "Secure; " } else { "" };
+    format!("{name}={value}; Path=/; {hp}{sp}SameSite=Lax; Max-Age={}", max_age_days * 86400)
+}
+
+/// هل الطلب قادم عبر HTTPS؟ (x-forwarded-proto من الوكيل الموثوق)
+pub fn secure_request(headers: &HeaderMap) -> bool {
+    headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .map(|p| p.eq_ignore_ascii_case("https"))
+        .unwrap_or(false)
+}
+
+/// IP العميل الحقيقي: آخر مدخل في X-Forwarded-For — يضيفه الوكيل الموثوق (Render)،
+/// فلا يتحكم فيه العميل (المدخل الأول قابل للانتحال).
+pub fn client_ip(headers: &HeaderMap) -> String {
+    let raw = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let parts: Vec<&str> = raw.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    parts.last().copied().unwrap_or("local").to_string()
 }
 
 // ====== الجلسات ======
@@ -345,6 +364,18 @@ pub async fn require_messaging_member(db: &PgPool, user: &SessionUser) -> AppRes
     let ctx = require_org_member(db, user, &HeaderMap::new()).await?;
     if !ctx.can_message {
         return Err(crate::error::no_messaging_permission());
+    }
+    Ok(ctx)
+}
+
+/// صلاحية التعديل داخل المنشأة (وظائف/طلبيات/تعاقدات): OWNER أو ADMIN أو MANAGER
+/// — يمنع صعود صلاحية عضو MEMBER عادي إلى أفعال إدارية داخل منشأته
+pub async fn require_org_editor(db: &PgPool, user: &SessionUser, headers: &HeaderMap) -> AppResult<OrgContext> {
+    let ctx = require_org_member(db, user, headers).await?;
+    if !["OWNER", "ADMIN", "MANAGER"].contains(&ctx.role.as_str()) {
+        return Err(AppError::Forbidden(
+            "هذا الإجراء يتطلب صلاحية مالك أو مدير في المنشأة — العضوية العادية للعرض فقط.".into(),
+        ));
     }
     Ok(ctx)
 }

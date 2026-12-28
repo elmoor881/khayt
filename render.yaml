@@ -1,14 +1,13 @@
-# KHAYT (خيط) — إعداد النشر على Render (blueprint) — v1.1
-# v1.1: نظام رفع الصور (معارض العمال/الورش + صور الطلبيات) — التخزين داخل قاعدة البيانات فلا يحتاج قرصاً دائماً.
+# KHAYT (خيط) — إعداد النشر على Render (blueprint) — v2.0
+# v2.0: PostgreSQL مدارة + خادم Rust بنيته خفيفة + واجهة وكيل + ترويسات أمن مدمجة.
 #
-# حالة 2026-12-19:
-# - الواجهة الحية: https://khayt-frontend.onrender.com (free/frankfurt، المحرك المدمج)
-#   ونظام رفع الصور v1.1 أصبح حياً فيها بعد دفع a180cef (تحقق قبول كامل عبر API).
-# - البنية الكاملة أدناه جاهزة 100% للتشغيل، لكن حساب Render يسمح بقاعدة بيانات
-#   حرة واحدة نشطة، وهي مشغولة بمشروع آخر (socialboost-db، تنتهي 2026-12-28).
-#   المسار الصحيح للإنشاء عبر API هو POST /v1/postgres (وليس /v1/databases).
-#   فور توفر الخانة: New Blueprint من هذا الملف، أو ثلاث نداءات API — راجع docs/DEPLOYMENT.md.
-
+# حالة 2026-12-28:
+# - خانة قاعدة البيانات الحرة تحررت (socialboost-db منتهية) — khayt-db مدارة الآن.
+# - الخادم الخلفي انتقل من Dockerfile.full (PostgreSQL داخل الحاوية = بيانات تُمسح
+#   مع كل نوم الخدمة) إلى Dockerfile + قاعدة مدارة = بيانات دائمة.
+# - ملاحظة: قاعدة الخطة الحرة تنتهي بعد 30 يوماً من إنشائها (راجع لوحة Render) —
+#   للإنتاج الجدي رقَّ الخطة Starter أو انقلها لمزود خارجي (Neon/Supabase).
+#
 # ملاحظات الخطط: الخدمات الحرة تنام بعد 15 دقيقة خمول (أول طلب يوقظها خلال ~دقيقة).
 
 databases:
@@ -36,9 +35,13 @@ services:
       - key: RUST_LOG
         value: info
       - key: ADMIN_PHONE
-        value: "01000000000" # هاتف مدير النظام — غيّره من الإعدادات بعد أول دخول
+        value: "01000000000" # هاتف مدير النظام — غيّر كلمة المرور من الإعدادات بعد أول دخول
       - key: ADMIN_PASSWORD
         generateValue: true # كلمة مرور أولية تُعرض مرة واحدة — غيّرها بعد أول دخول
+      - key: SEED_DEMO
+        value: "1" # بذرة حسابات العرض (is_demo) — اجعلها 0 للإنتاج النقي ثم امسحها من لوحة الإدارة
+      # - key: KHAYT_ALLOWED_ORIGINS # اختياري: قصر CORS على نطاقات محددة بفواصل
+      #   value: https://khayt-frontend.onrender.com
 
   - type: web
     name: khayt-frontend
@@ -47,7 +50,10 @@ services:
     dockerContext: ./frontend
     plan: free
     region: frankfurt
+    healthCheckPath: /api/health
     autoDeploy: true
+    # بناء الواجهة: NEXT_PUBLIC_DEMO_MODE=1 يُظهر بطاقات حسابات العرض في الصفحة الرئيسية
+    # وصفحة الدخول — اتركه فارغاً (الافتراضي) للإنتاج.
     envVars:
       - key: KHAYT_BACKEND_URL
         value: https://khayt-backend.onrender.com # الوكيل العكسي نفس الأصل — لا CORS ولا كوكيز متعددة النطاقات

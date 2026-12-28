@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
 use crate::modules::auth::{guard, org_context};
-use crate::modules::credit_engine::{self, balance_snapshot, change_plan};
+use crate::modules::credit_engine::{balance_snapshot, change_plan};
 use crate::state::SharedState;
 
 pub fn router() -> Router<SharedState> {
@@ -51,7 +51,16 @@ async fn subscribe(State(state): State<SharedState>, headers: HeaderMap, Json(bo
     let (price, name) = plan.ok_or_else(|| AppError::NotFound("الباقة غير متاحة.".into()))?;
 
     if price == 0.0 {
-        // الباقة المجانية: تفعيل فوري
+        // الباقة المجانية: تفعيل فوري — لكن لا إعادة تفعيل لنفس الباقة المجانية القائمة (منع تصفير الرصيد)
+        let current: Option<(uuid::Uuid, f64)> = sqlx::query_as(
+            "SELECT s.plan_id, p.price FROM subscriptions s JOIN message_plans p ON p.id = s.plan_id
+             WHERE s.organization_id = $1 AND s.status IN ('ACTIVE','TRIAL') AND s.current_period_end > now() ORDER BY s.created_at DESC LIMIT 1",
+        ).bind(ctx.org_id).fetch_optional(&state.db).await?;
+        if let Some((cur_plan, cur_price)) = current {
+            if cur_plan == plan_id && cur_price == 0.0 {
+                return Err(AppError::Conflict("الباقة المجانية تعمل حالياً — تُجدد عند انتهاء الدورة، ولا يمكن إعادة تفعيلها لتصفير الرصيد.".into()));
+            }
+        }
         let sub_id = change_plan(&state.db, ctx.org_id, plan_id, Some(user.id)).await?;
         return Ok((StatusCode::CREATED, JsonRes(json!({
             "subscription_id": sub_id, "status": "ACTIVE", "plan": name,
@@ -83,19 +92,17 @@ async fn current(State(state): State<SharedState>, headers: HeaderMap) -> AppRes
 async fn renew(State(state): State<SharedState>, headers: HeaderMap) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, "/api/v1/subscriptions/renew", &headers)?;
     let (user, ctx) = org_context(&state, &headers).await?;
+    if !["OWNER", "ADMIN"].contains(&ctx.role.as_str()) {
+        return Err(AppError::Forbidden("تجديد الاشتراك من صلاحيات مالك/مدير المنشأة.".into()));
+    }
     let sub: Option<(uuid::Uuid, f64, String, String)> = sqlx::query_as(
         "SELECT s.id, p.price, p.name, s.status::text FROM subscriptions s JOIN message_plans p ON p.id = s.plan_id
          WHERE s.organization_id = $1 AND s.status IN ('ACTIVE','TRIAL','EXPIRED','PAST_DUE') ORDER BY s.created_at DESC LIMIT 1",
     ).bind(ctx.org_id).fetch_optional(&state.db).await?;
     let (sub_id, price, name, _status) = sub.ok_or_else(crate::error::no_subscription)?;
     if price == 0.0 {
-        // الباقة المجانية: تجديد فوري — صفر استخدام للدورة الجديدة، الاحتياطي محفوظ (5.11)
-        let mut tx = state.db.begin().await?;
-        let plan: Option<(i32, i32, i32)> = sqlx::query_as(
-            "SELECT included_messages, unique_worker_limit, billing_period FROM message_plans WHERE id = (SELECT plan_id FROM subscriptions WHERE id = $1)",
-        ).bind(sub_id).fetch_optional(&mut *tx).await?;
-        let _ = plan;
-        tx.commit().await?;
+        // الباقة المجانية: تجديد فعلي — تمتد الدورة ويُصفّر الاستحقاق، الاحتياطي محفوظ (5.11)
+        crate::modules::completion::renew_subscription(&state.db, sub_id, Some(user.id)).await?;
         return Ok(JsonRes(json!({ "status": "ACTIVE", "invoice_id": null })));
     }
     let inv_id = uuid::Uuid::new_v4();

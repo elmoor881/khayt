@@ -1,7 +1,7 @@
 // ====== طلبيات الإنتاج (4.4 + 4.5): 11 حالة + عروض + ترسية + اتفاق + مراحل + تسليم ======
 import { Ctx, RouteDef, json, ok, errors, ApiError, optStr, optInt, optNum, pageParams } from "@/server/route-types";
 import { one, all, run, now, randomUUID, tx } from "@/server/core/db";
-import { requireUser, requireOrgMember, isAdminRole, resolveUser } from "@/server/core/auth";
+import { requireUser, requireOrgMember, requireOrgEditor, isAdminRole, resolveUser } from "@/server/core/auth";
 import { assertPlanLimit } from "@/server/core/engine";
 import { notify, audit } from "@/server/core/lib";
 
@@ -10,6 +10,9 @@ const ORDER_STATUSES_AR: Record<string, string> = {
   AWARDED: "مرسّاة", IN_PRODUCTION: "تحت التنفيذ", QUALITY_REVIEW: "فحص جودة", DELIVERED: "تم التسليم",
   COMPLETED: "مكتملة", CANCELLED: "ملغاة", DISPUTED: "نزاع",
 };
+
+// حالات الطلبية المتاحة للعرض العام — المسودات والملغي تظهر ضمن «طلبياتي» فقط
+const PUBLIC_ORDER_STATUSES = ["PUBLISHED", "RECEIVING_OFFERS", "REVIEWING_OFFERS", "AWARDED", "IN_PRODUCTION", "QUALITY_REVIEW", "DELIVERED", "COMPLETED", "DISPUTED"];
 
 const orderCard = (o: any) => ({
   id: o.id, product_type: o.product_type, quantity: o.quantity, target_price: o.target_price,
@@ -26,7 +29,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       if (oc.org.org_type !== "FACTORY" && oc.org.org_type !== "BRAND") {
         throw errors.forbidden("نشر طلبيات الإنتاج متاح للمصانع والعلامات التجارية.");
       }
@@ -78,7 +81,10 @@ export const productionRoutes: RouteDef[] = [
       const status = ctx.query.get("status");
       const where: string[] = [`po.status IN ('PUBLISHED','RECEIVING_OFFERS','REVIEWING_OFFERS')`];
       const params: any[] = [];
-      if (status && status !== "ALL") { where[0] = `po.status = ?`; params.push(status); }
+      if (status && status !== "ALL") {
+        if (!PUBLIC_ORDER_STATUSES.includes(status)) throw new ApiError(422, "BAD_STATUS", "حالة الطلبية غير متاحة للعرض العام — استخدم «طلبياتي».");
+        where[0] = `po.status = ?`; params.push(status);
+      }
       if (ctx.query.get("mine") === "1") {
         const oc = requireOrgMember(ctx);
         where.length = 0;
@@ -118,16 +124,26 @@ export const productionRoutes: RouteDef[] = [
         ctx.params.id
       );
       if (!o) throw errors.notFound("الطلبية غير موجودة.");
+      // المسودات وغير المنشور: أصحاب المنشأة فقط — لا تُكشف للزوار
+      const detailUser = ctx.cookies["khayt_session"] ? safeResolveUser(ctx) : null;
+      const detailMyOrgs = detailUser
+        ? all<any>(`SELECT organization_id FROM organization_members WHERE user_id = ? AND status='ACTIVE'`, detailUser.id).map((r: any) => r.organization_id)
+        : [];
+      if (!PUBLIC_ORDER_STATUSES.includes(o.status)) {
+        if (!detailUser || (!detailMyOrgs.includes(o.organization_id) && detailUser.user_type !== "ADMIN")) {
+          throw errors.notFound("الطلبية غير موجودة.");
+        }
+      }
       const specs = all<any>(`SELECT spec_key, spec_value FROM production_specs WHERE order_id = ?`, ctx.params.id);
       const images = all<any>(
         `SELECT id, caption, mime, bytes, created_at FROM uploaded_images WHERE context = 'PRODUCTION_ORDER' AND ref_id = ? AND status = 'ACTIVE' ORDER BY created_at ASC`,
         ctx.params.id
       ).map((r: any) => ({ id: r.id, url: `/api/v1/images/${r.id}`, caption: r.caption, bytes: r.bytes, created_at: r.created_at }));
       // العروض: المصنع يرى الكل، الورشة ترى عرضها فقط، غير المسجلين لا يروا الأسعار
-      const user = ctx.cookies["khayt_session"] ? safeResolveUser(ctx) : null;
+      const user = detailUser;
       let bids: any[] = [];
       if (user) {
-        const myOrgs = all<any>(`SELECT organization_id FROM organization_members WHERE user_id = ? AND status='ACTIVE'`, user.id).map((r: any) => r.organization_id);
+        const myOrgs = detailMyOrgs;
         if (myOrgs.includes(o.organization_id)) {
           bids = all<any>(
             `SELECT b.*, w.name AS bidder_name, w2.machines_count, w2.capacity_per_day, w2.lead_time_days, org2.city, org2.verification_status AS bidder_verification, org2.rating_avg AS bidder_rating, org2.rating_count AS bidder_rating_count
@@ -160,7 +176,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/publish",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (o.status !== "DRAFT") throw errors.forbidden("النشر متاح من المسودة فقط.");
@@ -172,7 +188,7 @@ export const productionRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/production-orders/:id",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (o.status !== "DRAFT") throw errors.forbidden("التعديل متاح للمسودات فقط (يُسجَّل كل تعديل لاحقاً بموافقة الأطراف — 4.5).");
@@ -198,7 +214,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/bids",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       if (oc.org.org_type !== "WORKSHOP") throw errors.forbidden("تقديم العروض متاح للورش.");
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o) throw errors.notFound("الطلبية غير موجودة.");
@@ -234,7 +250,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/award",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (!["RECEIVING_OFFERS", "REVIEWING_OFFERS", "PUBLISHED"].includes(o.status)) {
@@ -254,7 +270,7 @@ export const productionRoutes: RouteDef[] = [
         });
         run(
           `INSERT INTO production_agreements (id, order_id, bid_id, factory_organization_id, workshop_organization_id,
-            unit_price, total_price, duration_days, deadline, termsSnapshot, status, created_at, signed_factory_at)
+            unit_price, total_price, duration_days, deadline, terms_snapshot, status, created_at, signed_factory_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`,
           agrId, o.id, bid.id, o.organization_id, bid.bidder_organization_id,
           bid.unit_price, bid.total_price, bid.duration_days, o.deadline, termsSnapshot, now(), now()
@@ -282,7 +298,7 @@ export const productionRoutes: RouteDef[] = [
         }
         audit(null, oc.org.id, "BID_AWARDED", { entity_type: "production_agreement", entity_id: agrId, reference_id: bid.id, reason: `ترسية عرض بقيمة ${bid.total_price} ج.م — لا عمولة (القسم السابع)` });
         // إشعار الورشة
-        const wsOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1`, bid.bidder_organization_id);
+        const wsOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1 AND status='ACTIVE'`, bid.bidder_organization_id);
         for (const w of wsOwners) notify(w.user_id, "BID_AWARDED", "تمت ترسية عرضكم", `فاز عرضكم بطلبية «${o.product_type}» — افتح الاتفاقية ومراحل التنفيذ.`, `/employer/production`);
         return json({ agreement_id: agrId, status: "AWARDED" });
       });
@@ -292,7 +308,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/review-offers",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (o.status !== "RECEIVING_OFFERS") throw errors.forbidden("الطلبية ليست في مرحلة استقبال العروض.");
@@ -306,14 +322,15 @@ export const productionRoutes: RouteDef[] = [
     pattern: "/production-orders/:id/start-production",
     handler: (ctx: Ctx) => {
       // بدء التنفيذ (اتفاقية موقعة من الطرفين)
-      const oc = requireOrgMember(ctx);
-      const agr = one<any>(`SELECT a.*, po.organization_id AS factory_org FROM production_agreements a JOIN production_orders po ON po.id = a.order_id WHERE a.order_id = ?`, ctx.params.id);
+      const oc = requireOrgEditor(ctx);
+      const agr = one<any>(`SELECT a.*, po.organization_id AS factory_org, po.status AS order_status FROM production_agreements a JOIN production_orders po ON po.id = a.order_id WHERE a.order_id = ?`, ctx.params.id);
       if (!agr) throw errors.notFound("لا توجد اتفاقية لهذه الطلبية.");
       const myOrgs = [agr.factory_organization_id, agr.workshop_organization_id];
       if (!myOrgs.includes(oc.org.id)) throw errors.forbidden("الطلبية ليست ضمن تعاقدات منشأتك.");
       if (agr.status !== "ACTIVE" || !agr.signed_factory_at || !agr.signed_workshop_at) {
         throw errors.forbidden("بدء الإنتاج يتطلب توقيع الاتفاقية من الطرفين.");
       }
+      if (agr.order_status !== "AWARDED") throw errors.forbidden("بدء التنفيذ متاح للطلبيات المرسّاة فقط (AWARDED) — الطلبية في حالة " + agr.order_status + ".");
       run(`UPDATE production_orders SET status = 'IN_PRODUCTION', updated_at = ? WHERE id = ?`, now(), ctx.params.id);
       run(`UPDATE production_milestones SET status = 'IN_PROGRESS' WHERE agreement_id = ? AND seq = 1`, agr.id);
       return ok({ status: "IN_PRODUCTION" });
@@ -391,12 +408,15 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/agreements/:id/sign",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const agr = one<any>(`SELECT * FROM production_agreements WHERE id = ?`, ctx.params.id);
       if (!agr) throw errors.notFound("الاتفاقية غير موجودة.");
+      if (agr.status !== "ACTIVE") throw errors.forbidden("توقيع اتفاقية غير نشطة غير ممكن.");
       if (agr.factory_organization_id === oc.org.id) {
+        if (agr.signed_factory_at) throw new ApiError(409, "ALREADY_SIGNED", "وقّعت منشأتك هذه الاتفاقية مسبقاً.");
         run(`UPDATE production_agreements SET signed_factory_at = ? WHERE id = ?`, now(), agr.id);
       } else if (agr.workshop_organization_id === oc.org.id) {
+        if (agr.signed_workshop_at) throw new ApiError(409, "ALREADY_SIGNED", "وقّعت منشأتك هذه الاتفاقية مسبقاً.");
         run(`UPDATE production_agreements SET signed_workshop_at = ? WHERE id = ?`, now(), agr.id);
       } else {
         throw errors.forbidden("الاتفاقية ليست ضمن منشأتك.");
@@ -408,7 +428,7 @@ export const productionRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/agreements/:id/milestones/:mid",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const agr = one<any>(`SELECT * FROM production_agreements WHERE id = ?`, ctx.params.id);
       if (!agr) throw errors.notFound("الاتفاقية غير موجودة.");
       if (agr.workshop_organization_id !== oc.org.id) throw errors.forbidden("تحديث المراحل من صلاحيات الورشة المنفذة.");
@@ -416,6 +436,14 @@ export const productionRoutes: RouteDef[] = [
       if (!m) throw errors.notFound("المرحلة غير موجودة.");
       const status = String(ctx.body?.status || "");
       if (!["IN_PROGRESS", "DONE", "LATE", "CANCELLED"].includes(status)) throw new ApiError(422, "BAD_STATUS", "حالة المرحلة غير صالحة.");
+      // انتقالات أحادية الاتجاه — لا رجوع بعد الإنجاز
+      const msOrder: Record<string, number> = { PENDING: 0, IN_PROGRESS: 1, DONE: 2, LATE: 2 };
+      if ((msOrder[status] ?? 99) <= (msOrder[m.status] ?? 99)) {
+        throw errors.forbidden("انتقال حالة المرحلة غير صالح — لا رجوع بعد الإنجاز.");
+      }
+      if (status === "CANCELLED" && !["PENDING", "IN_PROGRESS"].includes(m.status)) {
+        throw errors.forbidden("لا يمكن إلغاء مرحلة منجزة.");
+      }
       run(`UPDATE production_milestones SET status = ?, done_at = ? WHERE id = ?`, status, status === "DONE" ? now() : m.done_at, m.id);
       return ok({ status });
     },
@@ -424,7 +452,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/agreements/:id/deliveries",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const agr = one<any>(`SELECT * FROM production_agreements WHERE id = ?`, ctx.params.id);
       if (!agr || agr.workshop_organization_id !== oc.org.id) throw errors.forbidden("تسجيل التسليمات من صلاحيات الورشة.");
       const quantity = optInt(ctx, "quantity", 1, 1_000_000);
@@ -442,7 +470,7 @@ export const productionRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/agreements/:id/deliveries/:did",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const agr = one<any>(`SELECT * FROM production_agreements WHERE id = ?`, ctx.params.id);
       if (!agr || agr.factory_organization_id !== oc.org.id) throw errors.forbidden("مراجعة التسليمات من صلاحيات المصنع (فحص الجودة).");
       const d = one<any>(`SELECT * FROM production_deliveries WHERE id = ? AND agreement_id = ?`, ctx.params.did, ctx.params.id);
@@ -466,7 +494,7 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/complete",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (!["DELIVERED", "QUALITY_REVIEW"].includes(o.status)) throw errors.forbidden("الإكمال متاح بعد التسليم أو فحص الجودة.");
@@ -474,7 +502,7 @@ export const productionRoutes: RouteDef[] = [
       run(`UPDATE production_orders SET status = 'COMPLETED', updated_at = ? WHERE id = ?`, now(), o.id);
       if (agr) run(`UPDATE production_agreements SET status = 'COMPLETED', completed_at = ? WHERE id = ?`, now(), agr.id);
       if (agr) {
-        const wsOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1`, agr.workshop_organization_id);
+        const wsOwners = all<any>(`SELECT user_id FROM organization_members WHERE organization_id = ? AND can_message = 1 AND status='ACTIVE'`, agr.workshop_organization_id);
         for (const w of wsOwners) notify(w.user_id, "ORDER_COMPLETED", "اكتملت الاتفاقية", "يمكنكم الآن تقييم التعامل — التقييم متاح بعد اكتمال موثق.", `/employer/production`);
       }
       audit(null, oc.org.id, "ORDER_COMPLETED", { entity_type: "production_order", entity_id: o.id, reason: "إكمال موثق — يفتح التقييم المتبادل" });
@@ -485,11 +513,13 @@ export const productionRoutes: RouteDef[] = [
     method: "POST",
     pattern: "/production-orders/:id/cancel",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o || o.organization_id !== oc.org.id) throw errors.notFound("الطلبية غير موجودة ضمن منشأتك.");
       if (["COMPLETED", "CANCELLED"].includes(o.status)) throw errors.forbidden("لا يمكن إلغاء طلبية مكتملة أو ملغاة.");
       run(`UPDATE production_orders SET status = 'CANCELLED', updated_at = ? WHERE id = ?`, now(), o.id);
+      // إلغاء الاتفاقية المرتبطة أيضاً — لا تبقى نشطة على طلبية ملغاة
+      run(`UPDATE production_agreements SET status = 'CANCELLED' WHERE order_id = ? AND status IN ('ACTIVE','DISPUTED')`, o.id);
       return ok({ status: "CANCELLED" });
     },
   },
@@ -498,7 +528,7 @@ export const productionRoutes: RouteDef[] = [
     pattern: "/production-orders/:id/dispute",
     handler: (ctx: Ctx) => {
       const user = requireUser(ctx);
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const o = one<any>(`SELECT * FROM production_orders WHERE id = ?`, ctx.params.id);
       if (!o) throw errors.notFound("الطلبية غير موجودة.");
       const agr = one<any>(`SELECT * FROM production_agreements WHERE order_id = ?`, o.id);
@@ -539,21 +569,21 @@ export const productionRoutes: RouteDef[] = [
     method: "PUT",
     pattern: "/workshop/bids/:id",
     handler: (ctx: Ctx) => {
-      const oc = requireOrgMember(ctx);
+      const oc = requireOrgEditor(ctx);
       const b = one<any>(`SELECT * FROM production_bids WHERE id = ? AND bidder_organization_id = ?`, ctx.params.id, oc.org.id);
       if (!b) throw errors.notFound("العرض غير موجود.");
       if (b.status !== "SUBMITTED") throw errors.forbidden("التعديل متاح للعروض غير المحسومة فقط.");
       const order = one<any>(`SELECT status FROM production_orders WHERE id = ?`, b.order_id);
       if (order && !["RECEIVING_OFFERS", "PUBLISHED"].includes(order.status)) throw errors.forbidden("الطلبية خرجت من مرحلة العروض.");
       run(
-        `UPDATE production_bids SET unit_price = ?, total_price = ?, duration_days = ?, monthly_capacity = ?, conditions = ?, notes = ?, created_at = ? WHERE id = ?`,
+        `UPDATE production_bids SET unit_price = ?, total_price = ?, duration_days = ?, monthly_capacity = ?, conditions = ?, notes = ? WHERE id = ?`,
         optNum(ctx, "unit_price", 0.01, 100_000) ?? b.unit_price,
         optNum(ctx, "total_price", 0.01, 100_000_000) ?? b.total_price,
         optInt(ctx, "duration_days", 1, 365) ?? b.duration_days,
         optInt(ctx, "monthly_capacity", 0, 1_000_000) ?? b.monthly_capacity,
         optStr(ctx, "conditions", 1000) ?? b.conditions,
         optStr(ctx, "notes", 2000) ?? b.notes,
-        now(), b.id
+        b.id
       );
       return ok({ updated: true });
     },

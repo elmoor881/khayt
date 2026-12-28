@@ -7,7 +7,7 @@ use axum::{Json as JsonRes, Router};
 use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
-use crate::modules::auth::{guard, org_context};
+use crate::modules::auth::{guard, org_context, org_editor_context};
 use crate::modules::credit_engine::assert_plan_limit;
 use crate::state::SharedState;
 
@@ -35,8 +35,13 @@ async fn list_public(State(state): State<SharedState>, headers: HeaderMap, Query
         org_bind = Some(ctx.org_id);
         conds.push("po.organization_id = $1".to_string());
     } else {
+        // حالات العرض للعامة — المسودات والملغي تظهر ضمن «طلبياتي» فقط
+        const PUBLIC_ORDER_STATUSES: &[&str] = &["PUBLISHED", "RECEIVING_OFFERS", "REVIEWING_OFFERS", "AWARDED", "IN_PRODUCTION", "QUALITY_REVIEW", "DELIVERED", "COMPLETED", "DISPUTED"];
         match status.as_deref() {
             Some(s) if s != "ALL" => {
+                if !PUBLIC_ORDER_STATUSES.contains(&s) {
+                    return Err(AppError::Unprocessable("حالة الطلبية غير متاحة للعرض العام — استخدم «طلبياتي».".into()));
+                }
                 status_bind = Some(s.to_string());
                 conds.push("po.status::text = $1".to_string());
             }
@@ -85,7 +90,7 @@ async fn list_public(State(state): State<SharedState>, headers: HeaderMap, Query
 
 async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, "/api/v1/production-orders", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     if !["FACTORY", "BRAND"].contains(&ctx.org_type.as_str()) {
         return Err(AppError::Forbidden("نشر الطلبيات متاح للمصانع والعلامات.".into()));
     }
@@ -150,6 +155,27 @@ async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): 
          WHERE po.id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
     let r = r.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
+    // المسودات وغير المنشور: أصحاب المنشأة فقط — لا تُكشف للزوار
+    const PUBLIC_ORDER_STATUSES: &[&str] = &["PUBLISHED", "RECEIVING_OFFERS", "REVIEWING_OFFERS", "AWARDED", "IN_PRODUCTION", "QUALITY_REVIEW", "DELIVERED", "COMPLETED", "DISPUTED"];
+    if !PUBLIC_ORDER_STATUSES.contains(&r.status.as_str()) {
+        let me = crate::security::resolve_user(&state.db, &headers).await;
+        let allowed = match me {
+            Some(u) => {
+                if u.user_type == "ADMIN" {
+                    true
+                } else {
+                    let m: Option<(uuid::Uuid,)> = sqlx::query_as(
+                        "SELECT id FROM organization_members WHERE user_id = $1 AND organization_id = $2 AND status = 'ACTIVE'",
+                    ).bind(u.id).bind(r.organization_id).fetch_optional(&state.db).await?;
+                    m.is_some()
+                }
+            }
+            None => false,
+        };
+        if !allowed {
+            return Err(AppError::NotFound("الطلبية غير موجودة.".into()));
+        }
+    }
     // مواصفات مرقّمة + صور مرفوعة (5.6)
     let specs_list: Vec<(String, String)> = sqlx::query_as(
         "SELECT spec_key, spec_value FROM production_specs WHERE order_id = $1",
@@ -231,7 +257,7 @@ async fn detail(State(state): State<SharedState>, headers: HeaderMap, Path(id): 
 
 async fn publish(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/production-orders/{id}/publish"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let n = sqlx::query("UPDATE production_orders SET status = 'RECEIVING_OFFERS', updated_at = now() WHERE id = $1 AND organization_id = $2 AND status = 'DRAFT'")
         .bind(id).bind(ctx.org_id).execute(&state.db).await?;
     if n.rows_affected() == 0 {
@@ -266,7 +292,7 @@ async fn order_bids(State(state): State<SharedState>, headers: HeaderMap, Path(i
 
 async fn submit_bid(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<Response> {
     guard(&axum::http::Method::POST, &format!("/api/v1/production-orders/{id}/bids"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     if ctx.org_type != "WORKSHOP" {
         return Err(AppError::Forbidden("تقديم العروض متاح للورش.".into()));
     }
@@ -299,19 +325,23 @@ async fn submit_bid(State(state): State<SharedState>, headers: HeaderMap, Path(i
 
 async fn award(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/production-orders/{id}/award"), &headers)?;
-    let (user, ctx) = org_context(&state, &headers).await?;
+    let (user, ctx) = org_editor_context(&state, &headers).await?;
     let bid_id: uuid::Uuid = body.get("bid_id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok())
         .ok_or_else(|| AppError::Unprocessable("bid_id مطلوب.".into()))?;
+    // العرض يجب أن ينتمي لهذه الطلبية حصراً — لا ترسية بعرض من طلبية أخرى
     let bid: Option<(uuid::Uuid, uuid::Uuid, f64, f64, i32, Option<String>)> = sqlx::query_as(
-        "SELECT order_id, bidder_organization_id, unit_price, total_price, duration_days, conditions FROM production_bids WHERE id = $1",
-    ).bind(bid_id).fetch_optional(&state.db).await?;
-    let (_oid, workshop_org, unit, total, days, conditions) = bid.ok_or_else(|| AppError::NotFound("العرض غير موجود.".into()))?;
-    let order: Option<(uuid::Uuid, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT organization_id, product_type, specs, materials, quality_terms, deadline FROM production_orders WHERE id = $1",
+        "SELECT order_id, bidder_organization_id, unit_price, total_price, duration_days, conditions FROM production_bids WHERE id = $1 AND order_id = $2",
+    ).bind(bid_id).bind(id).fetch_optional(&state.db).await?;
+    let (_oid, workshop_org, unit, total, days, conditions) = bid.ok_or_else(|| AppError::NotFound("العرض غير موجود لهذه الطلبية.".into()))?;
+    let order: Option<(uuid::Uuid, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String)> = sqlx::query_as(
+        "SELECT organization_id, product_type, specs, materials, quality_terms, deadline, status::text FROM production_orders WHERE id = $1",
     ).bind(id).fetch_optional(&state.db).await?;
-    let (factory_org, product, specs, materials, quality, deadline) = order.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
+    let (factory_org, product, specs, materials, quality, deadline, order_status) = order.ok_or_else(|| AppError::NotFound("الطلبية غير موجودة.".into()))?;
     if factory_org != ctx.org_id {
         return Err(AppError::Forbidden("الترسية من صلاحيات المصنع المالك.".into()));
+    }
+    if !["RECEIVING_OFFERS", "REVIEWING_OFFERS", "PUBLISHED"].contains(&order_status.as_str()) {
+        return Err(AppError::Conflict("الترسية متاحة قبل بدء التنفيذ فقط — الطلبية في حالة متقدمة.".into()));
     }
 
     let mut tx = state.db.begin().await?;
@@ -352,7 +382,7 @@ async fn award(State(state): State<SharedState>, headers: HeaderMap, Path(id): P
 
 async fn complete(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/production-orders/{id}/complete"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let n = sqlx::query(
         "UPDATE production_orders SET status = 'COMPLETED', updated_at = now()
          WHERE id = $1 AND organization_id = $2 AND status IN ('DELIVERED','QUALITY_REVIEW')",
@@ -367,10 +397,24 @@ async fn complete(State(state): State<SharedState>, headers: HeaderMap, Path(id)
 
 async fn update_milestone(State(state): State<SharedState>, headers: HeaderMap, Path((agr_id, mid)): Path<(uuid::Uuid, uuid::Uuid)>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::PUT, "/api/v1/agreements", &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let status = body.get("status").and_then(|v| v.as_str()).unwrap_or("");
     if !["IN_PROGRESS", "DONE", "LATE", "CANCELLED"].contains(&status) {
         return Err(AppError::Unprocessable("حالة المرحلة غير صالحة.".into()));
+    }
+    // انتقالات أحادية الاتجاه — لا رجوع بعد الإنجاز
+    let cur: Option<(String,)> = sqlx::query_as(
+        "SELECT m.status::text FROM production_milestones m JOIN production_agreements a ON a.id = m.agreement_id 
+         WHERE m.id = $1 AND m.agreement_id = $2 AND a.workshop_organization_id = $3",
+    ).bind(mid).bind(agr_id).bind(ctx.org_id).fetch_optional(&state.db).await?;
+    let cur_status = cur.map(|r| r.0).ok_or_else(|| AppError::Forbidden("تحديث المراحل من صلاحيات الورشة المنفذة.".into()))?;
+    let rank = |s: &str| match s { "PENDING" => 0, "IN_PROGRESS" => 1, _ => 2 };
+    let new_rank = rank(status);
+    if new_rank <= rank(&cur_status) {
+        return Err(AppError::Forbidden("انتقال حالة المرحلة غير صالح — لا رجوع بعد الإنجاز.".into()));
+    }
+    if status == "CANCELLED" && !["PENDING", "IN_PROGRESS"].contains(&cur_status.as_str()) {
+        return Err(AppError::Forbidden("لا يمكن إلغاء مرحلة منجزة.".into()));
     }
     let n = sqlx::query(
         "UPDATE production_milestones m SET status = $1, done_at = CASE WHEN $1 = 'DONE' THEN now() ELSE m.done_at END
@@ -385,7 +429,7 @@ async fn update_milestone(State(state): State<SharedState>, headers: HeaderMap, 
 
 async fn record_delivery(State(state): State<SharedState>, headers: HeaderMap, Path(agr_id): Path<uuid::Uuid>, Json(body): Json<Value>) -> AppResult<JsonRes<Value>> {
     guard(&axum::http::Method::POST, &format!("/api/v1/agreements/{agr_id}/deliveries"), &headers)?;
-    let (_u, ctx) = org_context(&state, &headers).await?;
+    let (_u, ctx) = org_editor_context(&state, &headers).await?;
     let quantity = body.get("quantity").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
     if quantity <= 0 {
         return Err(AppError::Unprocessable("كمية التسليم مطلوبة.".into()));

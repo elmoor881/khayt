@@ -19,6 +19,8 @@ const STEPS = [
 ];
 
 export default function HomePage() {
+  // بيانات الدخول التجريبية تظهر فقط في وضع العرض (NEXT_PUBLIC_DEMO_MODE=1 وقت البناء)
+  const showDemo = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
   const [stats, setStats] = useState<{ jobs: number; workers: number; workshops: number; factories: number } | null>(null);
   useEffect(() => {
     Promise.all([
@@ -157,7 +159,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══ حسابات التجربة ═══ */}
+      {/* ═══ حسابات التجربة — وضع العرض فقط ═══ */}
+      {showDemo && (
       <section className="max-w-6xl mx-auto px-4 py-12">
         <div className="kh-card p-5 border-r-[3.5px] !border-r-[#14a39d]">
           <h2 className="kh-section-title !text-[1.05rem]">جرّب المنصة الآن بحسابات عرض</h2>
@@ -172,6 +175,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ═══ دعوة أخيرة ═══ */}
       <section className="max-w-6xl mx-auto px-4 pb-14">

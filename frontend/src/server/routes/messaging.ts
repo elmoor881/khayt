@@ -83,15 +83,15 @@ export const messagingRoutes: RouteDef[] = [
       const user = requireUser(ctx);
       const conv = one<any>(`SELECT * FROM conversations WHERE id = ?`, ctx.params.id);
       if (!conv) throw errors.notFound("المحادثة غير موجودة.");
-      // صلاحية: العامل المعني أو عضو مراسلة في منشأة المحادثة
+      // صلاحية: العامل المعني أو عضو بصلاحية مراسلة/إداري في منشأة المحادثة
       let allowed = false;
       if (conv.worker_user_id === user.id) allowed = true;
       else {
         const m = one<any>(
-          `SELECT id FROM organization_members WHERE organization_id = ? AND user_id = ? AND status='ACTIVE'`,
+          `SELECT id, role, can_message FROM organization_members WHERE organization_id = ? AND user_id = ? AND status='ACTIVE'`,
           conv.organization_id, user.id
         );
-        if (m) allowed = true;
+        if (m && (m.can_message || m.role === "OWNER" || m.role === "ADMIN")) allowed = true;
       }
       if (!allowed && user.user_type !== "ADMIN") throw errors.forbidden("المحادثة لا تخصك.");
       const after = ctx.query.get("after");

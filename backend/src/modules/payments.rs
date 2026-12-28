@@ -110,11 +110,19 @@ async fn confirm(State(state): State<SharedState>, headers: HeaderMap, Path(paym
                 let mut tx = state.db.begin().await?;
                 sqlx::query("UPDATE subscriptions SET status = 'ACTIVE', current_period_start = now(), current_period_end = now() + interval '30 days', updated_at = now() WHERE id = $1")
                     .bind(sub_id).execute(&mut *tx).await?;
-                sqlx::query(
-                    "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
-                     VALUES ($1, $2, $3, $4, 0, $5, now())",
-                ).bind(uuid::Uuid::new_v4()).bind(sub_id).bind(sub_org).bind(included).bind(limit)
-                 .execute(&mut *tx).await?;
+                // subscription_id UNIQUE — تحديث الاستحقاق نفسه لا إدراج صف جديد
+                let renewed = sqlx::query(
+                    "UPDATE message_entitlements SET allocated_messages = $1, used_messages = 0, unique_worker_limit = $2 WHERE subscription_id = $3",
+                )
+                .bind(included).bind(limit).bind(sub_id)
+                .execute(&mut *tx).await?;
+                if renewed.rows_affected() == 0 {
+                    sqlx::query(
+                        "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
+                         VALUES ($1, $2, $3, $4, 0, $5, now())",
+                    ).bind(uuid::Uuid::new_v4()).bind(sub_id).bind(sub_org).bind(included).bind(limit)
+                     .execute(&mut *tx).await?;
+                }
                 tx.commit().await?;
                 effect = "جُدّدت دورة الاشتراك.".into();
             }

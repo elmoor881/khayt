@@ -31,18 +31,26 @@ export function getDb(): DatabaseSync {
 }
 
 // معاملة ذرية: BEGIN IMMEDIATE تمنع السباق حتى داخل العملية الواحدة
+// متداخلة آمنة: نداء tx داخل tx ينضم للمعاملة الخارجية (SQLite لا يدعم التداخل الحقيقي)
+let txDepth = 0;
 export function tx<T>(fn: () => T): T {
   const d = getDb();
-  d.exec("BEGIN IMMEDIATE");
+  const outer = txDepth === 0;
+  if (outer) d.exec("BEGIN IMMEDIATE");
+  txDepth++;
   try {
     const out = fn();
-    d.exec("COMMIT");
+    txDepth--;
+    if (outer) d.exec("COMMIT");
     return out;
   } catch (e) {
-    try {
-      d.exec("ROLLBACK");
-    } catch {
-      /* المعاملة مغلقة بالفعل */
+    txDepth--;
+    if (outer) {
+      try {
+        d.exec("ROLLBACK");
+      } catch {
+        /* المعاملة مغلقة بالفعل */
+      }
     }
     throw e;
   }

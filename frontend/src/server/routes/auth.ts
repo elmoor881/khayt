@@ -6,8 +6,10 @@ import { notify } from "@/server/core/lib";
 import { normalizeEgyptPhone } from "@/lib/phone";
 import { assertLoginAllowed, recordLoginOutcome } from "@/server/core/login-guard";
 
+// آخر مدخل في X-Forwarded-For هو ما أضافه الوكيل الموثوق (Render) — لا يتحكم فيه العميل
 function clientIp(ctx: Ctx): string {
-  return (ctx.request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  const xff = (ctx.request.headers.get("x-forwarded-for") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return xff[xff.length - 1] || "local";
 }
 
 export const authRoutes: RouteDef[] = [

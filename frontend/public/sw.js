@@ -1,7 +1,8 @@
 // ====== عامل خدمة خيط — تخزين الأصول الثابتة + تراجع أوفلاين ======
 // السياسة: صفحات وبيانات API دائماً من الشبكة؛ الأصول الثابتة stale-while-revalidate؛
 // فشل التنقل بلا شبكة ⇒ صفحة /offline المخزّنة مسبقاً.
-const CACHE = "khayt-static-v1";
+// اسم الكاش يربط بالإصدار — أي تعديل على الأصول يرفع الرقم لتحديث نسخ الزوار
+const CACHE = "khayt-static-v2";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {
@@ -18,6 +19,10 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() =>
+        // تحديث نسخة صفحة أوفلاين مع كل تفعيل — لا تتراكم نسخة تصميم قديم
+        caches.open(CACHE).then((cache) => cache.add(OFFLINE_URL).catch(() => undefined))
+      )
       .then(() => self.clients.claim())
   );
 });

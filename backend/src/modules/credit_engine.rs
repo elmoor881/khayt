@@ -83,12 +83,15 @@ pub async fn send_employer_message(
 ) -> AppResult<ChargeOutcome> {
     let mut tx = db.begin().await?;
 
-    // 1) Idempotency — لا خصم ولا رسالة مكررة (6.4)
+    // 1) Idempotency — لا خصم ولا رسالة مكررة (6.4) — مفتاح موسوب بالنطاق: منشأة + مرسل
     if let Some(key) = idempotency_key {
         let existing: Option<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT id, conversation_id FROM messages WHERE idempotency_key = $1",
+            "SELECT m.id, m.conversation_id FROM messages m JOIN conversations c ON c.id = m.conversation_id
+             WHERE m.idempotency_key = $1 AND c.organization_id = $2 AND m.sender_user_id = $3 AND m.sender_type = 'EMPLOYER'",
         )
         .bind(key)
+        .bind(org_id)
+        .bind(sender_user_id)
         .fetch_optional(&mut *tx)
         .await?;
         if let Some((mid, conv)) = existing {
@@ -371,9 +374,10 @@ pub async fn send_worker_message(
     let mut tx = db.begin().await?;
     if let Some(key) = idempotency_key {
         let existing: Option<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT id, conversation_id FROM messages WHERE idempotency_key = $1",
+            "SELECT id, conversation_id FROM messages WHERE idempotency_key = $1 AND sender_user_id = $2 AND sender_type = 'WORKER'",
         )
         .bind(key)
+        .bind(worker_id)
         .fetch_optional(&mut *tx)
         .await?;
         if let Some((mid, conv)) = existing {
@@ -617,9 +621,11 @@ pub async fn grant_reserve(
     }
     let mut tx = db.begin().await?;
     if let Some(key) = idempotency_key {
+        // مفتاح موسوب بالمنشأة — لا يصادف مفتاحاً لمنشأة أخرى
         let dup: Option<(Uuid,)> =
-            sqlx::query_as("SELECT id FROM reserve_transactions WHERE idempotency_key = $1")
+            sqlx::query_as("SELECT id FROM reserve_transactions WHERE idempotency_key = $1 AND organization_id = $2")
                 .bind(key)
+                .bind(org_id)
                 .fetch_optional(&mut *tx)
                 .await?;
         if dup.is_some() {

@@ -59,6 +59,10 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
             "SELECT organization_id FROM organization_members WHERE user_id = $1 AND status = 'ACTIVE'",
         ).bind(user.id).fetch_all(&state.db).await?;
         let mine: Vec<uuid::Uuid> = my_orgs.into_iter().map(|r| r.0).collect();
+        // منع التقييم الذاتي: حساب عضو في المنشأتين معاً (مصنع وورشة الاتفاقية)
+        if mine.contains(&factory_org) && mine.contains(&workshop_org) {
+            return Err(AppError::Unprocessable("لا يمكن تقييم تعامل طرفه واحد — حسابك عضو في منشأتي الاتفاقية (تقييم ذاتي).".into()));
+        }
         let (direction, reviewee_org) = if mine.contains(&factory_org) {
             ("FACTORY_TO_WORKSHOP", workshop_org)
         } else if mine.contains(&workshop_org) {

@@ -10,7 +10,7 @@ license = "Proprietary"
 axum = { version = "0.8", features = ["json", "query", "multipart"] }
 tokio = { version = "1", features = ["full"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["cors", "trace"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "set-header"] }
 
 # قاعدة البيانات
 sqlx = { version = "0.8", default-features = false, features = [

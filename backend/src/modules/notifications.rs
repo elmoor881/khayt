@@ -19,12 +19,12 @@ pub fn router() -> Router<SharedState> {
 
 async fn list(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<Value>) -> AppResult<JsonRes<Value>> {
     let user = require_user(&state.db, &headers).await?;
-    let (_page, limit, _offset) = crate::modules::completion::page_params(&q, 30, 60);
+    let (page, limit, offset) = crate::modules::completion::page_params(&q, 30, 60);
     let rows: Vec<(uuid::Uuid, String, String, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>)> =
         sqlx::query_as(
             "SELECT id, type, title, body, link, read_at, created_at FROM notifications
-             WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2",
-        ).bind(user.id).bind(limit).fetch_all(&state.db).await?;
+             WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
+        ).bind(user.id).bind(limit).bind(offset).fetch_all(&state.db).await?;
     let unread: (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL",
     ).bind(user.id).fetch_one(&state.db).await?;
@@ -32,7 +32,7 @@ async fn list(State(state): State<SharedState>, headers: HeaderMap, Query(q): Qu
         "id": id, "type": ntype, "title": title, "body": body, "link": link,
         "read_at": read.map(|t| t.to_rfc3339()), "created_at": created.map(|t| t.to_rfc3339()),
     })).collect();
-    Ok(JsonRes(json!({ "notifications": notifs, "unread": unread.0 })))
+    Ok(JsonRes(json!({ "notifications": notifs, "unread": unread.0, "page": page, "limit": limit })))
 }
 
 async fn mark_read(State(state): State<SharedState>, headers: HeaderMap, Path(id): Path<uuid::Uuid>) -> AppResult<JsonRes<Value>> {

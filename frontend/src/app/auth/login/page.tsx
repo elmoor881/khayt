@@ -12,8 +12,10 @@ const DEMO_ACCOUNTS = [
   ["01000000001", "صاحب مصنع"],
   ["01000000002", "عامل"],
   ["01000000010", "ورشة"],
-  ["01000000000", "إدارة"],
 ];
+
+// أزرار الدخول السريع التجريبية تظهر فقط في وضع العرض (NEXT_PUBLIC_DEMO_MODE=1 وقت البناء)
+const showDemo = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
 
 export default function LoginPage() {
   // useSearchParams يتطلب غلاف Suspense وقت البناء الثابت — وثائق Next الرسمية
@@ -86,6 +88,7 @@ function LoginForm() {
           </div>
         </div>
 
+        {showDemo && (
         <div className="kh-card p-4 mt-4">
           <div className="text-[0.7rem] font-bold text-slate-500 mb-2.5 flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#14a39d]" aria-hidden />
@@ -100,6 +103,7 @@ function LoginForm() {
             ))}
           </div>
         </div>
+        )}
         {err && <Toast message={err} tone="red" />}
       </div>
     </PublicShell>

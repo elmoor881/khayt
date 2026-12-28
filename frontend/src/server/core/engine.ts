@@ -38,6 +38,12 @@ function rateLimit(userKey: string): void {
   }
   arr.push(nowMs);
   rateWindow.set(userKey, arr);
+  // تنظيف دوري: لا تنمو الخريطة بلا حدود (تسرب ذاكرة)
+  if (rateWindow.size > 5000) {
+    for (const [k, v] of rateWindow) {
+      if (v.every((t) => nowMs - t >= 60_000)) rateWindow.delete(k);
+    }
+  }
 }
 
 /** الإرسال من صاحب العمل إلى عامل — كل الخطوات داخل معاملة واحدة (6.3) */
@@ -45,9 +51,13 @@ export function sendEmployerMessage(input: SendEmployerMessageInput): CreditSour
   rateLimit(`emp:${input.senderUserId}`);
 
   return tx(() => {
-    // 1) Idempotency: لا خصم ولا تكرار لنفس المفتاح (6.4)
+    // 1) Idempotency: لا خصم ولا تكرار لنفس المفتاح (6.4) — مفتاح موسوب بالنطاق: منشأة + مرسل
     if (input.idempotencyKey) {
-      const existing = one<any>(`SELECT id FROM messages WHERE idempotency_key = ?`, input.idempotencyKey);
+      const existing = one<any>(
+        `SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.idempotency_key = ? AND c.organization_id = ? AND m.sender_user_id = ? AND m.sender_type = 'EMPLOYER'`,
+        input.idempotencyKey, input.organizationId, input.senderUserId
+      );
       if (existing) {
         return { message_id: existing.id, credit_source: "PACKAGE", charged: false, is_duplicate: true, previous_message_id: existing.id };
       }
@@ -142,10 +152,11 @@ export function sendEmployerMessage(input: SendEmployerMessageInput): CreditSour
     const remaining = entitlement.allocated_messages - entitlement.used_messages;
     if (remaining > 0) {
       creditSource = "PACKAGE";
-      run(
+      const bumped = run(
         `UPDATE message_entitlements SET used_messages = used_messages + 1 WHERE id = ? AND used_messages < allocated_messages`,
         entitlement.id
       );
+      if (bumped.changes === 0) throw errors.noCredit();
     } else {
       const wallet = one<any>(`SELECT * FROM reserve_wallets WHERE organization_id = ?`, input.organizationId);
       if (!wallet || wallet.balance <= 0) {
@@ -153,7 +164,8 @@ export function sendEmployerMessage(input: SendEmployerMessageInput): CreditSour
       }
       creditSource = "RESERVE";
       const before = wallet.balance;
-      run(`UPDATE reserve_wallets SET balance = balance - 1, updated_at = ? WHERE id = ? AND balance > 0`, now(), wallet.id);
+      const bumped = run(`UPDATE reserve_wallets SET balance = balance - 1, updated_at = ? WHERE id = ? AND balance > 0`, now(), wallet.id);
+      if (bumped.changes === 0) throw errors.noCredit();
       const after = before - 1;
       run(
         `INSERT INTO reserve_transactions
@@ -195,7 +207,10 @@ export function sendWorkerMessage(params: {
   rateLimit(`wrk:${params.workerUserId}`);
   return tx(() => {
     if (params.idempotencyKey) {
-      const existing = one<any>(`SELECT id FROM messages WHERE idempotency_key = ?`, params.idempotencyKey);
+      const existing = one<any>(
+        `SELECT id FROM messages WHERE idempotency_key = ? AND sender_user_id = ? AND sender_type = 'WORKER'`,
+        params.idempotencyKey, params.workerUserId
+      );
       if (existing) return { message_id: existing.id, credit_source: "PACKAGE", charged: false, is_duplicate: true, previous_message_id: existing.id };
     }
     const conv = one<any>(`SELECT * FROM conversations WHERE id = ?`, params.conversationId);
@@ -281,26 +296,40 @@ export function getBalanceSnapshot(orgId: string) {
 }
 
 // ====== تجديد الاشتراك (5.11) — لا تنتقل المخصصة، يبقى الاحتياطي ======
+// معاملة ذرية واحدة: الدورة الجديدة تصفّر الاستحقاق نفسه (subscription_id UNIQUE — لا صف جديد)
 export function renewSubscriptionInternal(subscriptionId: string, reason: string, performedBy: string | null) {
   const sub = one<any>(`SELECT * FROM subscriptions WHERE id = ?`, subscriptionId);
   if (!sub) throw errors.notFound("الاشتراك غير موجود.");
   const plan = one<any>(`SELECT * FROM message_plans WHERE id = ?`, sub.plan_id);
-  const periodStart = now();
-  const periodDays = plan.billing_period === "YEARLY" ? 365 : plan.billing_period === "QUARTERLY" ? 91 : 30;
-  const periodEnd = nowPlusDays(periodDays);
-  run(
-    `UPDATE subscriptions SET status = 'ACTIVE', current_period_start = ?, current_period_end = ?, updated_at = ? WHERE id = ?`,
-    periodStart, periodEnd, now(), subscriptionId
-  );
-  const entId = randomUUID();
-  run(
-    `INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
-     VALUES (?, ?, ?, ?, 0, ?, ?)`,
-    entId, subscriptionId, sub.organization_id, plan.included_messages, plan.unique_worker_limit, now()
-  );
-  audit(performedBy, sub.organization_id, "SUBSCRIPTION_RENEWED",
-    { entity_type: "subscription", entity_id: subscriptionId, reason, reference_id: entId });
-  return { entitlement: one<any>(`SELECT * FROM message_entitlements WHERE id = ?`, entId), period_start: periodStart, period_end: periodEnd };
+  return tx(() => {
+    const periodStart = now();
+    const periodDays = plan.billing_period === "YEARLY" ? 365 : plan.billing_period === "QUARTERLY" ? 91 : 30;
+    const periodEnd = nowPlusDays(periodDays);
+    run(
+      `UPDATE subscriptions SET status = 'ACTIVE', current_period_start = ?, current_period_end = ?, updated_at = ? WHERE id = ?`,
+      periodStart, periodEnd, now(), subscriptionId
+    );
+    const existing = one<any>(`SELECT * FROM message_entitlements WHERE subscription_id = ?`, subscriptionId);
+    let entitlement: any;
+    if (existing) {
+      run(
+        `UPDATE message_entitlements SET allocated_messages = ?, used_messages = 0, unique_worker_limit = ? WHERE subscription_id = ?`,
+        plan.included_messages, plan.unique_worker_limit, subscriptionId
+      );
+      entitlement = one<any>(`SELECT * FROM message_entitlements WHERE subscription_id = ?`, subscriptionId);
+    } else {
+      const entId = randomUUID();
+      run(
+        `INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?)`,
+        entId, subscriptionId, sub.organization_id, plan.included_messages, plan.unique_worker_limit, now()
+      );
+      entitlement = one<any>(`SELECT * FROM message_entitlements WHERE id = ?`, entId);
+    }
+    audit(performedBy, sub.organization_id, "SUBSCRIPTION_RENEWED",
+      { entity_type: "subscription", entity_id: subscriptionId, reason, reference_id: entitlement.id });
+    return { entitlement, period_start: periodStart, period_end: periodEnd };
+  });
 }
 
 // ====== تغيير الباقة (5.12) — فترة جديدة، لا منح مزدوج، الاحتياطي محفوظ ======
@@ -368,7 +397,7 @@ export function grantReserve(params: {
   if (params.units <= 0) throw errors.badRequest("عدد الوحدات يجب أن يكون أكبر من صفر.");
   return tx(() => {
     if (params.idempotencyKey) {
-      const dup = one<any>(`SELECT id FROM reserve_transactions WHERE idempotency_key = ?`, params.idempotencyKey);
+      const dup = one<any>(`SELECT id FROM reserve_transactions WHERE idempotency_key = ? AND organization_id = ?`, params.idempotencyKey, params.organizationId);
       if (dup) {
         const w = one<any>(`SELECT balance FROM reserve_wallets WHERE organization_id = ?`, params.organizationId);
         return { balance_before: w?.balance ?? 0, balance_after: w?.balance ?? 0 };

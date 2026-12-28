@@ -36,6 +36,8 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
 
     let org_id = uuid::Uuid::new_v4();
     let gov: Option<i32> = body.get("governorate_id").and_then(|v| v.as_i64()).map(|v| v as i32);
+    // معاملة واحدة ذرية: لا منشأة ناقصة العضوية/الباقة/المحفظة إن فشل جزء (قاعدة 5.14)
+    let mut tx = state.db.begin().await?;
     sqlx::query(
         "INSERT INTO organizations (id, name, org_type, description, governorate_id, city, contact_phone, status, verification_status, profile_level, is_demo, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', 'PENDING', 'BASIC', false, now(), now())",
@@ -45,13 +47,13 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
     .bind(gov)
     .bind(body.get("city").and_then(|v| v.as_str()))
     .bind(body.get("contact_phone").and_then(|v| v.as_str()).unwrap_or(&user.phone))
-    .execute(&state.db).await?;
+    .execute(&mut *tx).await?;
 
     // المالك عضو بصلاحية مراسلة
     sqlx::query(
         "INSERT INTO organization_members (id, organization_id, user_id, role, can_message, status, created_at)
          VALUES ($1, $2, $3, 'OWNER', true, 'ACTIVE', now())",
-    ).bind(uuid::Uuid::new_v4()).bind(org_id).bind(user.id).execute(&state.db).await?;
+    ).bind(uuid::Uuid::new_v4()).bind(org_id).bind(user.id).execute(&mut *tx).await?;
 
     if org_type == "WORKSHOP" {
         sqlx::query(
@@ -59,27 +61,28 @@ async fn create(State(state): State<SharedState>, headers: HeaderMap, Json(body)
              VALUES ($1, $2, $3, $4, true, false, now(), now())",
         ).bind(uuid::Uuid::new_v4()).bind(org_id).bind(gov)
          .bind(body.get("city").and_then(|v| v.as_str()))
-         .execute(&state.db).await?;
+         .execute(&mut *tx).await?;
     }
 
     // Starter (الباقة المجانية) — لا توجد منشأة بلا باقة فعالة (5.14)
     let starter: Option<(uuid::Uuid, i32, i32)> = sqlx::query_as(
         "SELECT id, included_messages, unique_worker_limit FROM message_plans WHERE code = 'STARTER' AND active = true",
-    ).fetch_optional(&state.db).await?;
+    ).fetch_optional(&mut *tx).await?;
     if let Some((plan_id, included, worker_limit)) = starter {
         let sub_id = uuid::Uuid::new_v4();
         sqlx::query(
             "INSERT INTO subscriptions (id, organization_id, plan_id, status, started_at, current_period_start, current_period_end, renewal_mode, created_at, updated_at)
              VALUES ($1, $2, $3, 'ACTIVE', now(), now(), now() + interval '30 days', 'MANUAL', now(), now())",
-        ).bind(sub_id).bind(org_id).bind(plan_id).execute(&state.db).await?;
+        ).bind(sub_id).bind(org_id).bind(plan_id).execute(&mut *tx).await?;
         sqlx::query(
             "INSERT INTO message_entitlements (id, subscription_id, organization_id, allocated_messages, used_messages, unique_worker_limit, created_at)
              VALUES ($1, $2, $3, $4, 0, $5, now())",
         ).bind(uuid::Uuid::new_v4()).bind(sub_id).bind(org_id).bind(included).bind(worker_limit)
-         .execute(&state.db).await?;
+         .execute(&mut *tx).await?;
     }
     sqlx::query("INSERT INTO reserve_wallets (id, organization_id, balance, updated_at) VALUES ($1, $2, 0, now())")
-        .bind(uuid::Uuid::new_v4()).bind(org_id).execute(&state.db).await?;
+        .bind(uuid::Uuid::new_v4()).bind(org_id).execute(&mut *tx).await?;
+    tx.commit().await?;
 
     Ok((StatusCode::CREATED, JsonRes(json!({ "organization": { "id": org_id, "name": name, "org_type": org_type } }))).into_response())
 }

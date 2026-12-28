@@ -25,13 +25,23 @@ async function request<T = any>(method: string, path: string, body?: unknown, re
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const csrf = getCookie("khayt_csrf");
   if (csrf) headers["x-csrf-token"] = csrf;
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    credentials: "same-origin",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: "same-origin",
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (e: any) {
+    // انقطاع/بطء الاتصال — رسالة مفهومة بدل تعليق الواجهة
+    if (e?.name === "TimeoutError" || e?.name === "AbortError") {
+      throw new ApiClientError(0, "NETWORK_TIMEOUT", "استغرق الطلب وقتاً أطول من المتوقع — تحقق من الاتصال وأعد المحاولة.");
+    }
+    throw new ApiClientError(0, "NETWORK_ERROR", "تعذر الاتصال بالخادم — تحقق من الإنترنت وأعد المحاولة.");
+  }
   let data: any = null;
   try {
     data = await res.json();
@@ -59,12 +69,21 @@ export const api = {
     const headers: Record<string, string> = { "Accept": "application/json" };
     const csrf = getCookie("khayt_csrf");
     if (csrf) headers["x-csrf-token"] = csrf;
-    const res = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers,
-      credentials: "same-origin",
-      body: form,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+        body: form,
+        signal: AbortSignal.timeout(60_000), // الرفع يحتاج مهلة أطول
+      });
+    } catch (e: any) {
+      if (e?.name === "TimeoutError" || e?.name === "AbortError") {
+        throw new ApiClientError(0, "NETWORK_TIMEOUT", "استغرق رفع الملف وقتاً طويلاً — أعد المحاولة.");
+      }
+      throw new ApiClientError(0, "NETWORK_ERROR", "تعذر رفع الملف — تحقق من الإنترنت وأعد المحاولة.");
+    }
     let data: any = null;
     try { data = await res.json(); } catch { /* ردود غير JSON */ }
     if (!res.ok) {

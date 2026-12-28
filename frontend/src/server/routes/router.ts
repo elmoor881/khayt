@@ -40,6 +40,15 @@ const ROUTES: RouteDef[] = [
   ...uploadsRoutes,
 ];
 
+// فك الترميز الآمن — قيمة غير صالحة لا تُسقط الطلب (كوكي/معامل مشوه يُعاد كما هو)
+function safeDecode(v: string): string {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+}
+
 function matchPattern(pattern: string, segments: string[]): Record<string, string> | null {
   const pSegs = pattern.split("/").filter(Boolean);
   if (pSegs.length !== segments.length) return null;
@@ -47,7 +56,7 @@ function matchPattern(pattern: string, segments: string[]): Record<string, strin
   for (let i = 0; i < pSegs.length; i++) {
     const p = pSegs[i];
     if (p.startsWith(":")) {
-      params[p.slice(1)] = decodeURIComponent(segments[i]);
+      params[p.slice(1)] = safeDecode(segments[i]);
     } else if (p !== segments[i]) {
       return null;
     }
@@ -77,7 +86,7 @@ export async function dispatch(req: Request): Promise<Response> {
   const rawCookie = req.headers.get("cookie") || "";
   for (const pair of rawCookie.split(";")) {
     const idx = pair.indexOf("=");
-    if (idx > 0) cookies[pair.slice(0, idx).trim()] = decodeURIComponent(pair.slice(idx + 1).trim());
+    if (idx > 0) cookies[pair.slice(0, idx).trim()] = safeDecode(pair.slice(idx + 1).trim());
   }
 
   let body: any = null;
